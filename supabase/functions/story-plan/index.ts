@@ -29,19 +29,14 @@ export function storyTypeNote(storyType?: string): string {
 const GUEST_PLAN_DAILY_LIMIT = 3
 async function checkAndRecordGuestPlan(ip: string): Promise<string | null> {
   try {
-    const service = serviceClient()
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-    const { count, error } = await service
-      .from('guest_plan_usage')
-      .select('id', { count: 'exact', head: true })
-      .eq('ip', ip)
-      .gte('created_at', since)
+    // Count and insert run in one transaction (claim_guest_plan), so two
+    // requests at the same moment cannot both pass the limit.
+    const { data: claimed, error } = await serviceClient()
+      .rpc('claim_guest_plan', { p_ip: ip, p_limit: GUEST_PLAN_DAILY_LIMIT })
     if (error) throw error
-    if ((count ?? 0) >= GUEST_PLAN_DAILY_LIMIT) {
+    if (claimed !== true) {
       return 'You have made a few story plans already today. Create a free account to keep going.'
     }
-    const { error: insertError } = await service.from('guest_plan_usage').insert({ ip })
-    if (insertError) throw insertError
     return null
   } catch (limitError) {
     console.error('Guest plan rate limit unavailable', limitError)
