@@ -278,3 +278,20 @@ test('a long chapter job limits every item to two attempts without stopping late
   assert.equal(store.item(id, 'page:1').status, 'failed');
   assert.equal(store.item(id, 'page:2').status, 'done');
 });
+
+test('a cancelled job never starts another image, including cancellation during an item claim', async () => {
+  const store = new MemoryStore();
+  const { worker, seen } = scriptedWorker({});
+  store.create('j1', [{ page: 1 }], true);
+  store.jobs.get('j1')!.status = 'cancelled';
+  assert.equal(await runStep(store, worker, 'j1', 'u1'), null);
+  store.jobs.get('j1')!.status = 'running';
+  const claim = store.claimItem.bind(store);
+  store.claimItem = async (...args) => {
+    const won = await claim(...args);
+    store.jobs.get('j1')!.status = 'cancelled';
+    return won;
+  };
+  assert.equal(await runStep(store, worker, 'j1', 'u1'), null);
+  assert.equal(seen.length, 0);
+});

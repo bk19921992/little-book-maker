@@ -12,6 +12,7 @@ const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export interface GenerationCheckpoint {
   v: 1;
   jobId: string;
+  awaitingStart?: boolean;
   savedAt: number;
   config: StoryConfig;
 }
@@ -21,7 +22,7 @@ const defaultStorage = (): Storage | null => {
   try { return globalThis.localStorage ?? null; } catch { return null; }
 };
 
-export function saveCheckpoint(jobId: string, config: StoryConfig, storage = defaultStorage(), now = Date.now()): void {
+export function saveCheckpoint(jobId: string, config: StoryConfig, storage = defaultStorage(), now = Date.now(), awaitingStart = false): boolean {
   const textOnly: StoryConfig = {
     ...config,
     pages: config.pages?.map(({ imageUrl: _i, imageReview: _r, ...page }) => page),
@@ -30,9 +31,11 @@ export function saveCheckpoint(jobId: string, config: StoryConfig, storage = def
     exports: undefined,
   };
   try {
-    storage?.setItem(KEY, JSON.stringify({ v: 1, jobId, savedAt: now, config: textOnly } satisfies GenerationCheckpoint));
+    if (!storage) return false;
+    storage.setItem(KEY, JSON.stringify({ v: 1, jobId, savedAt: now, config: textOnly, ...(awaitingStart ? { awaitingStart: true } : {}) } satisfies GenerationCheckpoint));
+    return true;
   } catch {
-    // Storage full or blocked: resuming after a reload is a convenience.
+    return false;
   }
 }
 

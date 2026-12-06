@@ -95,31 +95,42 @@ export const PageEditor: React.FC<PageEditorProps> = ({
       setIllustrationMessage(`Fix the text on page${badText.length === 1 ? '' : 's'} ${badText.join(', ')} before drawing pictures.`);
       return;
     }
-    const prompts = requestedPages.flatMap(page => {
+    const previous = book.illustrationRepair;
+    const targetPages = previous?.requestedPages ?? requestedPages;
+    const targetCover = previous?.includeCover ?? includeCover;
+    const prompts = targetPages.flatMap(page => {
       const plan = outline.pages.find(p => p.page === page);
       const story = pages.find(p => p.page === page && !p.imageLocked);
       return plan && story ? [{ page, prompt: plan.imagePrompt || plan.visualBrief || 'storybook illustration', text: story.text, visualBrief: plan.visualBrief }] : [];
     });
-    if (prompts.length !== requestedPages.length || (!prompts.length && !includeCover && !book.illustrationRepair)) return;
+    if (prompts.length !== targetPages.length || (!prompts.length && !targetCover && !previous?.jobId)) return;
     illustrationLock.current = true;
     setIsRegeneratingImage(true);
     onIllustrationBusy(true);
     setIllustrationFailures([]);
     setIllustrationMessage('Connecting to the illustration job…');
-    let repair = book.illustrationRepair;
+    let repair = previous;
     try {
       const fingerprint = await illustrationInputsFingerprint(book);
       if (repair && repair.fingerprint !== fingerprint) {
-        setIllustrationMessage('The book changed after this job began. Restore the original text or discard the old job before starting another.');
+        setIllustrationMessage('The title, text or other illustration settings changed after this job began. Cancel the old job before starting another.');
         return;
       }
       if (!repair) {
-        const reference = pickReferenceImage(pages.filter(p => p.imageReview === 'passed'), requestedPages.length === 1 ? requestedPages[0] : -1);
-        const { jobId } = await api.startImageJob(book.pageSize, book.pageLayout, prompts, includeCover, imageConfig(book), storyId, reference, outline.sceneLedger, book.title);
-        repair = { jobId, fingerprint };
+        const prepared = { startKey: crypto.randomUUID(), fingerprint, requestedPages: targetPages, includeCover: targetCover };
+        await saveIllustrationCheckpoint({ ...book, illustrationRepair: prepared });
+        repair = prepared;
         onConfigChange({ illustrationRepair: repair });
       }
-      await saveIllustrationCheckpoint({ ...book, illustrationRepair: repair });
+      if (!repair.jobId) {
+        if (!repair.startKey) throw new Error('The drawing job has no saved request key.');
+        const reference = pickReferenceImage(pages.filter(p => p.imageReview === 'passed'), targetPages.length === 1 ? targetPages[0] : -1);
+        const { jobId } = await api.startImageJob(book.pageSize, book.pageLayout, prompts, targetCover, imageConfig(book), storyId, reference, outline.sceneLedger, book.title, repair.startKey);
+        if (jobId !== repair.startKey) throw new Error('Server did not confirm the saved illustration request.');
+        repair = { ...repair, jobId };
+        await saveIllustrationCheckpoint({ ...book, illustrationRepair: repair });
+        onConfigChange({ illustrationRepair: repair });
+      }
       const items = await runImageJob(api, repair.jobId, {
         onItem: item => setIllustrationMessage(item.page === null
           ? 'Cover attempt finished; checking the result…'
@@ -147,7 +158,29 @@ export const PageEditor: React.FC<PageEditorProps> = ({
       console.error('Editor illustration job interrupted', error);
       setIllustrationMessage(repair
         ? 'We lost contact with the drawing job. Choose Resume illustrations to continue the same job.'
-        : 'Could not confirm that the drawing job started. Check your connection before trying again.');
+        : 'Could not save the drawing job. No drawing request was sent.');
+    } finally {
+      illustrationLock.current = false;
+      setIsRegeneratingImage(false);
+      onIllustrationBusy(false);
+    }
+  };
+
+  const cancelIllustrationRepair = async () => {
+    const repair = config.illustrationRepair;
+    if (illustrationLock.current || !repair) return;
+    const id = repair.jobId ?? repair.startKey;
+    if (!id) return;
+    illustrationLock.current = true;
+    setIsRegeneratingImage(true);
+    onIllustrationBusy(true);
+    try {
+      await api.cancelImageJob(id);
+      await saveIllustrationCheckpoint({ ...config, illustrationRepair: undefined });
+      onConfigChange({ illustrationRepair: undefined });
+      setIllustrationMessage('Drawing job cancelled. An illustration already being drawn may still finish. Existing pictures are unchanged.');
+    } catch {
+      setIllustrationMessage('Could not confirm cancellation. Try cancelling again before starting another job.');
     } finally {
       illustrationLock.current = false;
       setIsRegeneratingImage(false);
@@ -202,10 +235,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
           </ul>}
           {hasIllustrationRepair ? <div className="flex flex-wrap gap-2">
             <Button disabled={isRegeneratingImage} onClick={() => runIllustrationRepair([])}>Resume illustrations</Button>
-            <Button variant="outline" disabled={isRegeneratingImage} onClick={() => {
-              onConfigChange({ illustrationRepair: undefined });
-              setIllustrationMessage('The old drawing job was discarded. Existing pictures are unchanged.');
-            }}>Discard old job</Button>
+            <Button variant="outline" disabled={isRegeneratingImage} onClick={cancelIllustrationRepair}>Cancel old job</Button>
           </div> : (missingPages.length > 0 || missingCover) && (
             <Button disabled={isRegeneratingImage} onClick={() => runIllustrationRepair(missingPages, missingCover)}>
               Draw missing illustrations

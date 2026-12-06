@@ -52,7 +52,7 @@ export interface JobItem<P = unknown> {
 export interface Job<R = unknown> {
   id: string
   user_id: string
-  status: 'running' | 'done'
+  status: 'running' | 'done' | 'cancelled'
   request: R
   reference_url: string | null
 }
@@ -139,7 +139,7 @@ export async function runStep<R, P>(
   attemptLimitForCount: (imageCount: number) => number = () => MAX_ATTEMPTS,
 ): Promise<StepResult | null> {
   const job = await store.getJob(jobId, userId)
-  if (!job) return null
+  if (!job || job.status === 'cancelled') return null
   const items = await store.listItems(jobId)
   const attemptLimit = attemptLimitForCount(items.length)
   const remainingAfter = (doneKey?: string) =>
@@ -164,6 +164,7 @@ export async function runStep<R, P>(
   const claimedAt = now()
   const claimed = await store.claimItem(jobId, next.item_key, next.attempts, claimedAt, new Date(claimedAt.getTime() + LEASE_MS))
   if (!claimed) return { jobStatus: 'running', outcome: 'busy', remaining: remainingAfter() }
+  if ((await store.getJob(jobId, userId))?.status !== 'running') return null
   const attempt = next.attempts + 1
 
   let patch: Partial<JobItem<P>>
@@ -177,7 +178,7 @@ export async function runStep<R, P>(
       // A rejected page never becomes the reference; the cover never does.
       if (next.page !== null && !job.reference_url) await store.setReferenceIfUnset(jobId, url)
       let coverStyle: unknown
-      if (next.page === null && afterAcceptedCover) {
+      if (next.page === null && afterAcceptedCover && (await store.getJob(jobId, userId))?.status === 'running') {
         try {
           coverStyle = await afterAcceptedCover({ request: job.request, coverUrl: url })
         } catch (styleError) {

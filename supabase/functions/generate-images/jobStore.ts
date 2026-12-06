@@ -103,12 +103,12 @@ export class SupabaseJobStore<R, P> implements JobStore<R, P> {
   }
 
   async setReferenceIfUnset(jobId: string, url: string): Promise<void> {
-    const { error } = await this.db.from('image_jobs').update({ reference_url: url }).eq('id', jobId).is('reference_url', null)
+    const { error } = await this.db.from('image_jobs').update({ reference_url: url }).eq('id', jobId).is('reference_url', null).neq('status', 'cancelled')
     if (error) throw error
   }
 
   async setJobStatus(jobId: string, status: Job['status']): Promise<void> {
-    const { error } = await this.db.from('image_jobs').update({ status }).eq('id', jobId)
+    const { error } = await this.db.from('image_jobs').update({ status }).eq('id', jobId).neq('status', 'cancelled')
     if (error) throw error
   }
 

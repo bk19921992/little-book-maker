@@ -67,9 +67,15 @@ class APIClient {
     storyId: string,
     referenceImage?: string,
     sceneLedger?: SceneLedger,
-    title?: string
+    title?: string,
+    startKey?: string
   ): Promise<{ jobId: string; items: ImageJobItem[] }> {
-    return this.invokeFunction('generate-images', { action: 'start', pageSize, pageLayout, prompts, includeCover, config, storyId, referenceImage, sceneLedger, title }, false);
+    return this.invokeFunction('generate-images', { action: 'start', pageSize, pageLayout, prompts, includeCover, config, storyId, referenceImage, sceneLedger, title, startKey }, false);
+  }
+
+  async cancelImageJob(jobId: string): Promise<void> {
+    const result = await this.invokeFunction<{ cancelled: boolean }>('generate-images', { action: 'cancel', jobId }, false);
+    if (result.cancelled !== true) throw new Error('Could not confirm that the drawing job stopped.');
   }
 
   async stepImageJob(jobId: string): Promise<ImageJobStep> {

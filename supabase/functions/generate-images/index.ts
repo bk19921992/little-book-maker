@@ -1,3 +1,4 @@
+import { JOB_ID, readImageJobStatus } from './jobStatus.ts'
 import { MAX_CHAPTER_PAGES } from '../_shared/bookLength.ts'
 import { imageSceneIssues, pageCast, sceneContext, sceneGateVerdict, type SceneLedger } from '../_shared/sceneLedger.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
@@ -176,7 +177,6 @@ type JobRequest = {
   sceneLedger?: SceneLedger
 }
 
-const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // One generate -> review attempt for one job item: the same prompts, edit
 // fallback and review as the single-request path below.
@@ -448,9 +448,14 @@ serve(async (req) => {
     // Durable job API (see jobs.ts). start: charge usage once and queue the
     // book; step: one generate->review attempt on the next item; status: all
     // items with their images, for resuming after a reload.
-    if (body.action === 'step' || body.action === 'status') {
+    if (body.action === 'step' || body.action === 'status' || body.action === 'cancel') {
       if (typeof body.jobId !== 'string' || !JOB_ID.test(body.jobId)) return json({ error: 'Unknown illustration job.' }, 400)
       const store = new SupabaseJobStore<JobRequest, ImagePrompt>(serviceClient())
+      if (body.action === 'cancel') {
+        const { data, error } = await serviceClient().rpc('cancel_keyed_image_job', { p_user_id: user.id, p_job_id: body.jobId })
+        if (error) throw error
+        return data === true ? json({ cancelled: true }) : json({ error: 'Unknown illustration job.' }, 404)
+      }
       if (body.action === 'step') {
         // Cover art direction runs as the post-pass hook ONLY when explicitly
         // enabled (COVER_ART_DIRECTION=on): it is a new paid completion, and
@@ -463,16 +468,8 @@ serve(async (req) => {
         const result = await runStep(store, jobWorker(openaiKey), body.jobId, user.id, undefined, styleHook, attemptsPerImage)
         return result ? json(result) : json({ error: 'Unknown illustration job.' }, 404)
       }
-      const job = await store.getJob(body.jobId, user.id)
-      if (!job) return json({ error: 'Unknown illustration job.' }, 404)
-      const itemKey = body.itemKey;
-      if (itemKey !== undefined && (typeof itemKey !== 'string' || !/^(cover|page:(?:[1-9]|1[0-9]|2[0-4]))$/.test(itemKey))) {
-        return json({ error: 'Unknown illustration item.' }, 400)
-      }
-      const items = body.summaryOnly === true
-        ? await store.listItems(body.jobId)
-        : await store.listItemsWithImages(body.jobId, itemKey)
-      return json({ jobStatus: job.status, items: items.map(summarise), ...(body.summaryOnly === true ? { summaryOnly: true } : {}) })
+      const status = await readImageJobStatus(store, { ...body, jobId: body.jobId }, user.id, MAX_CHAPTER_PAGES)
+      return json(status.body, status.status)
     }
 
     // Cover-only recovery is a valid job; an otherwise empty job is not.
@@ -507,13 +504,6 @@ serve(async (req) => {
     }
 
     if (body.action !== 'start') throw new Error('Unknown illustration action')
-    if (!await claimBook(serviceClient(), user.id, body.storyId)) return bookPaymentRequired(corsHeaders)
-
-    const limitMessage = await checkAndRecordUsage(serviceClient(), user.id, 'image', prompts.length + (includeCover ? 1 : 0))
-    if (limitMessage) {
-      return tooManyRequestsResponse(corsHeaders, limitMessage)
-    }
-
     if (body.action === 'start') {
       const store = new SupabaseJobStore<JobRequest, ImagePrompt>(serviceClient())
       const request: JobRequest = {
@@ -535,7 +525,29 @@ serve(async (req) => {
         return json({ error: 'Each page must have a unique page number.' }, 400)
       }
       const items = buildItems(pagePrompts, !!includeCover)
-      const jobId = await store.createJob(user.id, request, acceptedReferenceImage(body.referenceImage), items)
+      const reference = acceptedReferenceImage(body.referenceImage)
+      if (body.startKey !== undefined) {
+        if (typeof body.startKey !== 'string' || !JOB_ID.test(body.startKey)) return json({ error: 'Invalid illustration request key.' }, 400)
+        if (typeof body.storyId !== 'string' || !body.storyId || body.storyId.length > 100) return json({ error: 'Missing story id.' }, 400)
+        const configuredLimit = Number.parseInt(Deno.env.get('DAILY_IMAGE_LIMIT') || '100', 10)
+        const limit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 100
+        const { data, error } = await serviceClient().rpc('start_keyed_image_job', { p_user_id: user.id, p_job_id: body.startKey, p_story_id: body.storyId, p_request: request, p_reference_url: reference, p_items: items, p_daily_limit: limit })
+        if (error) throw error
+        if (data === 'payment') return bookPaymentRequired(corsHeaders)
+        if (data === 'limit') return tooManyRequestsResponse(corsHeaders, `You've reached today's illustration limit of ${limit}. Please come back tomorrow.`)
+        if (data === 'cancelled' || data === 'conflict') return json({ error: 'This illustration request cannot be restarted.' }, 409)
+        if (data !== 'created' && data !== 'existing') throw new Error('Unexpected illustration start result.')
+        return json({ jobId: body.startKey, items: (await store.listItems(body.startKey)).map(summarise) })
+      }
+      // Older clients omit the key; keep their existing contract during rollout.
+      if (!await claimBook(serviceClient(), user.id, body.storyId)) return bookPaymentRequired(corsHeaders)
+
+      const limitMessage = await checkAndRecordUsage(serviceClient(), user.id, 'image', prompts.length + (includeCover ? 1 : 0))
+      if (limitMessage) {
+        return tooManyRequestsResponse(corsHeaders, limitMessage)
+      }
+
+      const jobId = await store.createJob(user.id, request, reference, items)
       console.log('Illustration job started: user', user.id, 'job', jobId, 'items', items.length)
       return json({ jobId, items: items.map(summarise) })
     }

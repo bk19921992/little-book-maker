@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { clearCheckpoint, loadCheckpoint, type GenerationCheckpoint } from '../lib/generationCheckpoint';
 import { saveBook } from '../lib/savedBooks';
+import { api } from '../api';
 import { supabase } from '@/integrations/supabase/client';
 import { MyBooks } from './MyBooks';
 import type { StoryConfig } from '../types';
@@ -44,9 +45,21 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
     setSavedBook(null);
     setStep('preview');
   };
-  const discardSavedBook = () => {
-    clearCheckpoint();
-    setSavedBook(null);
+  const [discardingSavedBook, setDiscardingSavedBook] = useState(false);
+  const [discardError, setDiscardError] = useState('');
+  const discardSavedBook = async () => {
+    if (!savedBook || discardingSavedBook) return;
+    setDiscardingSavedBook(true);
+    setDiscardError('');
+    try {
+      await api.cancelImageJob(savedBook.jobId);
+      clearCheckpoint();
+      setSavedBook(null);
+    } catch {
+      setDiscardError('Could not confirm cancellation. Try again before starting a new job.');
+    } finally {
+      setDiscardingSavedBook(false);
+    }
   };
 
   // My books: reopen a saved book in the editor, replacing whatever is open.
@@ -211,8 +224,9 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
                   Your book{savedBook.config.children?.length ? ` for ${savedBook.config.children.join(' & ')}` : ''} was still being illustrated. Pick up where it left off?
                 </span>
                 <span className="flex gap-2">
-                  <Button size="sm" onClick={resumeSavedBook}>Resume</Button>
-                  <Button size="sm" variant="outline" onClick={discardSavedBook}>Discard</Button>
+                  <Button size="sm" disabled={discardingSavedBook} onClick={resumeSavedBook}>Resume</Button>
+                  <Button size="sm" variant="outline" disabled={discardingSavedBook} onClick={discardSavedBook}>Cancel job</Button>
+                  {discardError && <p role="status">{discardError}</p>}
                 </span>
               </AlertDescription>
             </Alert>
