@@ -1,3 +1,4 @@
+import { animalLead } from '../_shared/animalLead.ts'
 // One shared text identity contract and one complete draft per book. This
 // prevents independent page calls from choosing a different cast each time.
 // This is not a proper-name detector or a claim of semantic verification.
@@ -5,9 +6,10 @@ type Config = { children?: unknown; characters?: unknown; personal?: { pets?: st
 export function canonicalCastContext(config: Config, ledger: unknown): string {
   const children = Array.isArray(config.children) ? config.children.filter((v): v is string => typeof v === 'string' && !!v.trim()) : []
   const characters = Array.isArray(config.characters) ? config.characters.filter((v): v is string => typeof v === 'string' && !!v.trim()) : []
+  const lead = animalLead(config)
   return `WHOLE-BOOK CAST LOCK (applies to initial writing AND every revision):
 User-supplied child names: ${JSON.stringify(children)}.
-${children.length ? 'Preserve every supplied name exactly. Do not rename, merge or replace these children.' : 'The protagonist is unnamed. Refer to the protagonist as "the child" or with consistent pronouns. Do not invent a child name. Generic hero is a UI label, not a name.'}
+${children.length ? 'Preserve every supplied name exactly. Do not rename, merge or replace these children.' : lead ? `The protagonist is unnamed: the selected ${lead} is the lead. Refer to them as the ${lead} or with consistent pronouns. Do not add an unnamed human lead.` : 'The protagonist is unnamed. Refer to the protagonist as "the child" or with consistent pronouns. Do not invent a child name. Generic hero is a UI label, not a name.'}
 User-supplied other characters: ${JSON.stringify(characters)}.
 User-supplied pet description: ${JSON.stringify(config.personal?.pets || '')}.
 User-supplied toy description: ${JSON.stringify(config.personal?.favouriteToy || '')}.

@@ -1,7 +1,7 @@
 // Run with: npm test  (node --test with type stripping; `deno test` also works)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { acceptedReferenceImage, ART_DIRECTION_SKIPPED, artDirectionEnabled, artDirectionOutcome, buildCoverArtDirectionPrompt, buildBackCoverPrompt, buildCoverPrompt, buildPagePrompt, buildReviewPrompt, pickBackCoverSubject, buildStyleBible, COVER_REVIEW_BRIEF, COVER_REVIEW_LABEL, interpretArtDirectionResponse, interpretReviewResponse, MAX_REFERENCE_IMAGE_CHARS, styleProfile } from './prompts.ts'
+import { acceptedReferenceImage, ART_DIRECTION_SKIPPED, artDirectionEnabled, artDirectionOutcome, buildCoverArtDirectionPrompt, buildBackCoverPrompt, buildCoverPrompt, buildPagePrompt, buildReviewPrompt, coverCastRule, pickBackCoverSubject, buildStyleBible, COVER_REVIEW_BRIEF, COVER_REVIEW_LABEL, interpretArtDirectionResponse, interpretReviewResponse, MAX_REFERENCE_IMAGE_CHARS, styleProfile } from './prompts.ts'
 
 const config = { children: ['Mia'], characters: ['Owl'], setting: 'woods', imageStyle: 'Watercolour' }
 
@@ -144,11 +144,12 @@ test('cover prompt carries the v6 cover-design rules: one moment, scale, placeme
 test('cover prompt keeps reference-identity rules when a reference exists', () => {
   const prompt = buildCoverPrompt('STYLE BIBLE', undefined, true)
   assert.match(prompt, /same children's picture book as the reference image/)
-  assert.match(prompt, /EXACT same characters, style, linework, lighting and colour palette/)
+  assert.match(prompt, /Match style, linework, lighting and colour palette/)
+  assert.match(prompt, /it does not add to the cast/)
 })
 
 test('cover review judges the design standard, not just subject matter', () => {
-  assert.match(COVER_REVIEW_LABEL, /main child is large and the clear focal point/)
+  assert.match(COVER_REVIEW_LABEL, /lead character is large and the clear focal point/)
   assert.match(COVER_REVIEW_BRIEF, /full-frame, self-contained scene/)
   assert.match(COVER_REVIEW_BRIEF, /no blank band or reserved title space/)
   assert.match(COVER_REVIEW_BRIEF, /thumbnail size/)
@@ -354,3 +355,23 @@ test('page prompt locks the cast against the reference image',()=>{
   const oldWay=buildPagePrompt({page:3,prompt:'nursery scene'},'BIBLE','ANCHOR',true);
   assert.ok(!/CAST FOR THIS PAGE/.test(oldWay));
 });
+
+
+test('cover generator and reviewer both prohibit invented figures unless they belong to this book', () => {
+  const cast = coverCastRule({ children: ['Pip'], personal: { pets: '', favouriteToy: 'a red teddy' } })
+  assert.match(cast, /Pip; no additional cast/)
+  assert.match(cast, /red teddy can appear only as a toy/)
+  assert.match(buildCoverPrompt('style', '', true, cast), /Do not invent or add people, pets, wildlife/)
+  assert.match(buildReviewPrompt({ label: COVER_REVIEW_LABEL, brief: COVER_REVIEW_BRIEF, coverCast: cast }), /Reject any additional living figure/)
+  const planned = coverCastRule({ characters: ['a story fox'], personal: { pets: 'the cat' } }, { locations: {}, outfits: {}, scenes: [{ page: 1, characters: ['the carer'], locationId: '', time: '', outfits:{}, props:{}, transition:'' }] })
+  assert.match(planned,/a story fox, the cat, the carer/)
+})
+
+
+test('an unnamed animal lead does not gain a generic human on the cover', () => {
+  const cast = coverCastRule({ children: [], characters:['brave mouse'], personal: {} }, { locations: {}, outfits: {}, scenes: [{ page: 1, characters: ['brave mouse'], locationId: '', time: '', outfits:{}, props:{}, transition:'' }] })
+  const prompt = buildCoverPrompt('Main child: a human child\nSpecies rule: the child is always human.\nPalette: blue', '', true, cast)
+  assert.match(prompt, /only the mouse as lead; never add a human protagonist/)
+  assert.doesNotMatch(prompt, /child is always human|Main child:/)
+  assert.doesNotMatch(buildReviewPrompt({ label: COVER_REVIEW_LABEL, brief: COVER_REVIEW_BRIEF, coverCast: cast }),/\(a human child\)/)
+})

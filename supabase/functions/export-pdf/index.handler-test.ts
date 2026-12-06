@@ -168,6 +168,7 @@ Deno.test({
       config: CONFIG,
       pages: [{ page: 1, text: "Fern met Badger by the oak.", imageUrl: "https://images.test/ok.jpg" }],
       storyId: "story-gate-clean",
+      coverImage: "https://images.test/cover-light.jpg",
       includeBleed: true,
     });
     assertEquals(res.status, 200);
@@ -175,6 +176,7 @@ Deno.test({
     assertEquals(body.success, true);
     assertStringIncludes(body.webPdfUrl, "data:application/pdf;base64,"); // storage writes fail here, inline fallback
     assert(Array.isArray(body.qa), "QA detail returned");
+    assert(body.qa.some((q: {where: string; check: string}) => q.where === "cover" && q.check.includes("uncropped art below a separate cream title cartouche")));
     assert(imageFetches.get("https://images.test/ok.jpg")! >= 2, "image fetched for web and print");
   },
 });
@@ -195,9 +197,9 @@ Deno.test({
     assertEquals(res.status, 422);
     const body = await res.json();
     assertStringIncludes(body.error, "illustrations are missing or could not be prepared");
-    // 4 embed sites (page + cover, web + print), each fetched exactly once: a
-    // 4xx is a real miss and must not be retried.
-    assertEquals(imageFetches.get("https://images.test/gone.jpg"), 4);
+    // A failing web export stops before press rendering. Neither web
+    // embed (cover or story page) retries a permanent 4xx.
+    assertEquals(imageFetches.get("https://images.test/gone.jpg"), 2);
     assertEquals(writeAttempts, []);
   },
 });
@@ -219,7 +221,7 @@ Deno.test({
     const body = await res.json();
     assertStringIncludes(body.error, "illustrations are missing or could not be prepared");
     // 4 embed sites x exactly 3 attempts: bounded, never an unbounded loop.
-    assertEquals(imageFetches.get("https://images.test/flaky-down.jpg"), 12);
+    assertEquals(imageFetches.get("https://images.test/flaky-down.jpg"), 6);
     assertEquals(writeAttempts, []);
   },
 });
@@ -789,5 +791,22 @@ Deno.test({
       checks.some((c) => c.includes("declared text zone (bottom)")),
       `panel QA names the default zone: ${JSON.stringify(checks)}`,
     );
+  },
+});
+
+Deno.test({
+  name: "missing press text placement withholds the print plate but does not block the approved digital book",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    reset();
+    const res = await postReviewed({ config: CONFIG, pages: [{page: 1, text: "Fern met Badger by the oak.", imageUrl: "https://images.test/art-1024.jpg"}], storyId: "web-without-press-text-zone", includeBleed: true });
+    assertEquals(res.status, 200);
+    const body = await res.json();
+    assertEquals(body.success, true);
+    assertStringIncludes(body.webPdfUrl, "data:application/pdf;base64,");
+    assertEquals(body.printPdfUrl, null);
+    assertEquals(body.printPageCount, null);
+    assert(!writeAttempts.some(path => path.includes("print.pdf")), "must never store an unsafe press plate");
   },
 });

@@ -5,6 +5,8 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 import ts from 'typescript'
 import path from 'node:path'
+import * as leadHelpers from '../_shared/animalLead.ts'
+import * as fitHelpers from './fitPage.ts'
 import * as draftHelpers from './bookDraft.ts'
 import * as craftHelpers from './craftRules.ts'
 import * as castHelpers from './castText.ts'
@@ -24,7 +26,7 @@ async function run({short=false,invalid=false,named=false,longLine=false}={}){
   return new Response(JSON.stringify({choices:[{message:{content}}]}))
  }
  let handler:(req:Request)=>Promise<Response>=()=>{throw Error('handler missing')}
- const ctx={...draftHelpers,...craftHelpers,...castHelpers,...textHelpers,...sceneHelpers,...titleHelpers,Request,Response,JSON,Map,AbortSignal,console:{log(){},warn(){},error(){}},fetch:external,Deno:{env:{get:(key:string)=>key==='OPENAI_API_KEY'?'synthetic-key':undefined}},serve:(fn:typeof handler)=>{handler=fn},AuthError:class extends Error{},requireUser:async()=>({id:'synthetic-user'}),unauthorisedResponse:()=>new Response('unauthorized',{status:401}),getCorsHeaders:()=>({}),serviceClient:()=>({}),claimBook:async()=>true,bookPaymentRequired:()=>new Response('payment',{status:402}),validateStoryConfig:()=>null}
+ const ctx={...leadHelpers,...fitHelpers,...draftHelpers,...craftHelpers,...castHelpers,...textHelpers,...sceneHelpers,...titleHelpers,Request,Response,JSON,Map,AbortSignal,console:{log(){},warn(){},error(){}},fetch:external,Deno:{env:{get:(key:string)=>key==='OPENAI_API_KEY'?'synthetic-key':undefined}},serve:(fn:typeof handler)=>{handler=fn},AuthError:class extends Error{},requireUser:async()=>({id:'synthetic-user'}),unauthorisedResponse:()=>new Response('unauthorized',{status:401}),getCorsHeaders:()=>({}),serviceClient:()=>({}),claimBook:async()=>true,bookPaymentRequired:()=>new Response('payment',{status:402}),validateStoryConfig:()=>null}
  const source=fs.readFileSync(path.join(import.meta.dirname,'index.ts'),'utf8').replace(/^import[^\n]+\n/gm,'')
  vm.runInNewContext(ts.transpile(source,{target:ts.ScriptTarget.ES2022}),ctx)
  const response=await handler(new Request('https://test.invalid',{method:'POST',body:JSON.stringify({config:named?{...config,children:['Aoife'],personal:{pets:'Pepper the cat',favouriteToy:'Bun-bun'}}:config,outline,storyId:'synthetic-story'})}))
@@ -52,9 +54,9 @@ test('actual handler: incomplete whole-book response fails before any page retri
  const r=await run({invalid:true});assert.equal(r.response.status,500);assert.equal(r.calls.length,1);assert.equal(r.body.pages,undefined)
 })
 
-test('actual handler: line-shape repair also receives canonical cast and whole-book draft',async()=>{
- const r=await run({longLine:true});assert.equal(r.response.status,200);assert.equal(r.calls.length,8)
- for(const call of r.calls.slice(1,7)){const content=call.messages.map(m=>m.content).join('\n');assert.match(content,/WHOLE-BOOK CAST LOCK/);assert.match(content,/WHOLE-BOOK DRAFT/);assert.match(content,/Rewrite this children/);assert.doesNotMatch(content,/all proper nouns/)}
+test('actual handler: line-only breaches repack without another model call or changing words',async()=>{
+ const r=await run({longLine:true});assert.equal(r.response.status,200);assert.equal(r.calls.length,2)
+ for (const page of r.body.pages) { assert.equal(page.text.replace(/\n/g,' '),good.replace(/\n/g,' ')); assert.equal(page.textNeedsFix,undefined) }
 })
 
 test('actual handler: a page stuck mid-sentence gets a focused finish pass and ships complete',async()=>{
@@ -71,7 +73,7 @@ test('actual handler: a page stuck mid-sentence gets a focused finish pass and s
   return new Response(JSON.stringify({choices:[{message:{content}}]}))
  }
  let handler:(req:Request)=>Promise<Response>=()=>{throw Error('handler missing')}
- const ctx={...draftHelpers,...craftHelpers,...castHelpers,...textHelpers,...sceneHelpers,...titleHelpers,Request,Response,JSON,Map,AbortSignal,console:{log(){},warn(){},error(){}},fetch:external,Deno:{env:{get:(key:string)=>key==='OPENAI_API_KEY'?'synthetic-key':undefined}},serve:(fn:typeof handler)=>{handler=fn},AuthError:class extends Error{},requireUser:async()=>({id:'synthetic-user'}),unauthorisedResponse:()=>new Response('unauthorized',{status:401}),getCorsHeaders:()=>({}),serviceClient:()=>({}),claimBook:async()=>true,bookPaymentRequired:()=>new Response('payment',{status:402}),validateStoryConfig:()=>null}
+ const ctx={...leadHelpers,...fitHelpers,...draftHelpers,...craftHelpers,...castHelpers,...textHelpers,...sceneHelpers,...titleHelpers,Request,Response,JSON,Map,AbortSignal,console:{log(){},warn(){},error(){}},fetch:external,Deno:{env:{get:(key:string)=>key==='OPENAI_API_KEY'?'synthetic-key':undefined}},serve:(fn:typeof handler)=>{handler=fn},AuthError:class extends Error{},requireUser:async()=>({id:'synthetic-user'}),unauthorisedResponse:()=>new Response('unauthorized',{status:401}),getCorsHeaders:()=>({}),serviceClient:()=>({}),claimBook:async()=>true,bookPaymentRequired:()=>new Response('payment',{status:402}),validateStoryConfig:()=>null}
  const source=fs.readFileSync(path.join(import.meta.dirname,'index.ts'),'utf8').replace(/^import[^\n]+\n/gm,'')
  vm.runInNewContext(ts.transpile(source,{target:ts.ScriptTarget.ES2022}),ctx)
  const response=await handler(new Request('https://test.invalid',{method:'POST',body:JSON.stringify({config,outline,storyId:'synthetic-story'})}))

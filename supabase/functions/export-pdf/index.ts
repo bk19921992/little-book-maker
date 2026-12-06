@@ -584,37 +584,24 @@ export async function createPDF(config: StoryConfigInput, pages: StoryPage[], in
             height: placed.height,
           });
         } else {
-          // Pass-2 composed web cover (21 Nov 2026 art-direction spec; the
-          // owner asked for the bolder direction at 12:30): pine field with
-          // a double ochre frame, the art cropped to fill a framed opening,
-          // and the title typeset in a cream cartouche overlapping the
-          // art's top strip. This consciously succeeds the same-day "no
-          // text over art" band: the cartouche is a designed plate and the
-          // crop keeps faces below it.
+          // The title plate's final control point is 74 mm from the top.
+          // Give it its own header, then contain-fit the entire illustration
+          // below that header. Neither title nor frame can cover a character,
+          // even when a subject touches the top edge of pre-existing art.
           composedCover = true;
           coverPage.drawRectangle({ x: 0, y: 0, width: pageWidth, height: pageHeight, color: PINE });
           coverPage.drawRectangle({ x: cv(8), y: pageHeight - cvY(8) - cvY(194), width: cv(194), height: cvY(194), borderColor: OCHRE, borderWidth: cvS(0.35) });
           coverPage.drawRectangle({ x: cv(10.5), y: pageHeight - cvY(10.5) - cvY(189), width: cv(189), height: cvY(189), borderColor: OCHRE, borderWidth: cvS(0.18) });
-          // Art opening 178x170 at (16,24), crop to fill; keep the bottom
-          // of the source image (faces), cut the sky.
-          const ax = cv(16);
-          const aw = cv(178);
-          const ah = cvY(170);
-          const ay = pageHeight - cvY(24) - ah;
-          const aScale = Math.max(aw / img.width, ah / img.height);
-          const adw = img.width * aScale;
-          const adh = img.height * aScale;
-          coverPage.pushOperators(
-            pushGraphicsState(),
-            moveTo(ax, ay), lineTo(ax + aw, ay), lineTo(ax + aw, ay + ah), lineTo(ax, ay + ah),
-            closePath(), clip(), endPath(),
-          );
-          coverPage.drawImage(img, { x: ax - (adw - aw) / 2, y: ay, width: adw, height: adh });
-          coverPage.pushOperators(popGraphicsState());
-          coverPage.drawRectangle({ x: ax, y: ay, width: aw, height: ah, borderColor: OCHRE, borderWidth: cvS(0.35) });
-          drawW = adw;
-          drawH = adh;
-          // Cream cartouche over the art's top strip (path from the spec,
+          const artTop = pageHeight - Math.max(cv(74), cvY(74)) - cvS(5);
+          const artBottom = cvY(16);
+          const art = containFit({ width: cv(178), height: artTop - artBottom }, { width: img.width, height: img.height });
+          const artX = (pageWidth - art.width) / 2;
+          const artY = artBottom + art.y;
+          coverPage.drawImage(img, { x: artX, y: artY, width: art.width, height: art.height });
+          coverPage.drawRectangle({ x: artX, y: artY, width: art.width, height: art.height, borderColor: OCHRE, borderWidth: cvS(0.35) });
+          drawW = art.width;
+          drawH = art.height;
+          // Cream cartouche in the dedicated header (path from the spec,
           // absolute page mm).
           const cartouche = 'M 42 17 H 79 Q 105 9 131 17 H 168 Q 168 27 183 30 V 53 Q 168 56 168 66 H 130 Q 105 74 80 66 H 42 Q 42 56 27 53 V 30 Q 42 27 42 17 Z';
           coverPage.drawSvgPath(mmPathToPdf(cartouche, pageHeight, cv), { color: PAPER, borderColor: OCHRE, borderWidth: cv(0.5) });
@@ -653,7 +640,7 @@ export async function createPDF(config: StoryConfigInput, pages: StoryPage[], in
           coverPage.drawLine({ start: { x: cv(84), y: pageHeight - cv(62) }, end: { x: cv(96), y: pageHeight - cv(62) }, thickness: cv(0.2), color: OCHRE });
           coverPage.drawLine({ start: { x: cv(114), y: pageHeight - cv(62) }, end: { x: cv(126), y: pageHeight - cv(62) }, thickness: cv(0.2), color: OCHRE });
         }
-        qa.push({ where: 'cover', severity: 'pass', check: includeBleed ? (fromDedicated ? 'dedicated cover illustration plated full-frame on the cover colour, uncropped, title above' : 'cover illustration plated full-frame on the cover colour, uncropped, title above (page art fallback)') : (fromDedicated ? 'composed cover: framed art crop under a cream title cartouche (pass-2 design)' : 'composed cover: framed page-art crop under a cream title cartouche (pass-2 design)') });
+        qa.push({ where: 'cover', severity: 'pass', check: includeBleed ? (fromDedicated ? 'dedicated cover illustration plated full-frame on the cover colour, uncropped, title above' : 'cover illustration plated full-frame on the cover colour, uncropped, title above (page art fallback)') : (fromDedicated ? 'composed cover: uncropped art below a separate cream title cartouche' : 'composed cover: framed page-art crop under a cream title cartouche (pass-2 design)') });
       }
       if (dedicatedUnreadable) qa.push({ where: 'cover', severity: 'warn', check: 'dedicated cover illustration could not be read; reused page art, uncropped' });
       if (includeBleed) qa.push(dpiCheck('cover', effectiveDpi(img, { width: drawW, height: drawH })));
@@ -1296,7 +1283,7 @@ export async function createPDF(config: StoryConfigInput, pages: StoryPage[], in
       }
       const p2Cap = 5;
       if (wrapped.length > p2Cap) {
-        qa.push({ where: `page ${page.page}`, severity: 'warn', check: `page typesets to ${wrapped.length} lines at ${p2Size}pt (pass-2 cap ${p2Cap}); shorten the copy upstream` });
+        qa.push({ where: `page ${page.page}`, severity: 'fail', check: `page typesets to ${wrapped.length} lines at ${p2Size}pt (pass-2 cap ${p2Cap}); shorten the copy upstream` });
       }
       const dropCap = !overlay && page.page === 1 && wrapped.length > 0 && /^[A-Za-z]/.test(wrapped[0]);
       wrapped.slice(0, p2Cap).forEach((line, i) => {
@@ -1876,28 +1863,11 @@ serve(async (req) => {
       );
     }
 
-    // The press plate only exists while print ordering is live. Its story-page
-    // composition (14 Nov 2026 review) hard-caps text at 4 lines and assumes a
-    // 210mm page, while the writer contract allows up to 6 lines on A5 portrait:
-    // gating the customer's digital PDF on press QA would refuse contract-valid
-    // books. Resolve the press composition's format awareness before enabling.
-    const printEnabled = Deno.env.get('PRINT_ENABLED') === 'true';
+    // Web export is a separate product from the press plate. Keep the web
+    // gate strict, but never refuse an otherwise valid download because a
+    // print-only layout fails. Do not store or return a failed press plate.
     const web = await createPDF(config, pages, false, coverImage, backCoverImage, titleImageUrl, dedicationImageUrl, mergeTitleDedication);
-    const print = printEnabled ? await createPDF(config, pages, true, coverImage, backCoverImage, titleImageUrl, dedicationImageUrl, mergeTitleDedication) : null;
-    // Web and print runs raise many of the same findings; drop exact
-    // duplicates but keep distinct print passes (print cover, front matter,
-    // back cover) so the QA trail shows how the press pages were typeset.
-    const seenQa = new Set<string>();
-    const qa = [...web.qa, ...(print?.qa ?? [])].filter((e) => {
-      const key = `${e.where}|${e.severity}|${e.check}`;
-      if (seenQa.has(key)) return false;
-      seenQa.add(key);
-      return true;
-    });
-
-    // Fail closed: a defective book is refused BEFORE anything is stored,
-    // instead of shipping with an advisory QA list nobody reads.
-    const blockers = exportBlockers(qa);
+    const blockers = exportBlockers(web.qa);
     if (blockers.length) {
       console.error('Export refused by QA gate:', JSON.stringify(blockers));
       return new Response(
@@ -1912,6 +1882,25 @@ serve(async (req) => {
         }
       );
     }
+
+    let print: Awaited<ReturnType<typeof createPDF>> | null = null;
+    if (Deno.env.get('PRINT_ENABLED') === 'true' && includeBleed === true) {
+      try {
+        const candidate = await createPDF(config, pages, true, coverImage, backCoverImage, titleImageUrl, dedicationImageUrl, mergeTitleDedication);
+        const printBlockers = exportBlockers(candidate.qa);
+        if (!printBlockers.length) print = candidate;
+        else console.warn('Print PDF withheld by QA:', JSON.stringify(printBlockers));
+      } catch (printError) {
+        console.warn('Print PDF could not be prepared:', printError);
+      }
+    }
+    const seenQa = new Set<string>();
+    const qa = [...web.qa, ...(print?.qa ?? [])].filter((e) => {
+      const key = `${e.where}|${e.severity}|${e.check}`;
+      if (seenQa.has(key)) return false;
+      seenQa.add(key);
+      return true;
+    });
 
     // Keep the PDFs on the customer's account (a paid book survives a closed
     // tab, and printers fetch the print PDF from storage) and return short

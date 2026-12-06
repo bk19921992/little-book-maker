@@ -6,7 +6,7 @@ import { claimBook, bookPaymentRequired } from "../_shared/bookGate.ts"
 import { checkAndRecordUsage, tooManyRequestsResponse } from "../_shared/usage.ts"
 import { buildItems, MAX_ATTEMPTS, runStep, summarise, type AttemptWorker } from "./jobs.ts"
 import { SupabaseJobStore } from "./jobStore.ts"
-import { acceptedReferenceImage, BACK_COVER_REVIEW_BRIEF, BACK_COVER_REVIEW_LABEL, buildAnatomyPrompt, buildBackCoverPrompt, buildCoverArtDirectionPrompt, buildCoverPrompt, buildPagePrompt, buildReviewPrompt, buildStyleBible, COVER_REVIEW_BRIEF, COVER_REVIEW_LABEL, pickBackCoverSubject, type ImagePrompt, ART_DIRECTION_SKIPPED, artDirectionEnabled, artDirectionOutcome, interpretArtDirectionResponse, interpretReviewResponse, OPENAI_SIZES, pageScene, type ReviewVerdict, type ReviewContext, type StoryConfig, styleProfile, withReviewFeedback } from "./prompts.ts"
+import { acceptedReferenceImage, BACK_COVER_REVIEW_BRIEF, BACK_COVER_REVIEW_LABEL, buildAnatomyPrompt, buildBackCoverPrompt, buildCoverArtDirectionPrompt, buildCoverPrompt, buildPagePrompt, buildReviewPrompt, buildStyleBible, coverCastRule, COVER_REVIEW_BRIEF, COVER_REVIEW_LABEL, pickBackCoverSubject, type ImagePrompt, ART_DIRECTION_SKIPPED, artDirectionEnabled, artDirectionOutcome, interpretArtDirectionResponse, interpretReviewResponse, OPENAI_SIZES, pageScene, type ReviewVerdict, type ReviewContext, type StoryConfig, styleProfile, withReviewFeedback } from "./prompts.ts"
 import { ART_DIRECTION_TEST_MODEL, isServiceRoleRequest, runArtDirectionSelfTest } from "./artDirectionTest.ts"
 import { buildBlurbPrompt, validateBlurb } from "../_shared/blurb.ts"
 import { editImageWithReference, generateOneImage, preflightImageRequest, resolveImageModel, resolveImageQuality, resolveImageSize } from "./openai.ts"
@@ -212,8 +212,9 @@ function jobWorker(openaiKey: string): AttemptWorker<JobRequest, ImagePrompt> {
     const sceneText = item.prompt ? `${item.prompt.prompt || ''} ${item.prompt.visualBrief || ''} ${item.prompt.text || ''}` : ''
     const usePhoto = !!photo && sceneMentionsCharacter(sceneText, photo.character)
     const cast = isCover ? null : pageCast(request.sceneLedger, item.page!)
+    const coverCast = isCover ? coverCastRule(request.config, request.sceneLedger) : undefined
     const base = isCover
-      ? buildCoverPrompt(styleBible, styleAnchor, !!reference)
+      ? buildCoverPrompt(styleBible, styleAnchor, !!reference, coverCast)
       : usePhoto
         ? `${buildPagePrompt(item.prompt!, styleBible, styleAnchor, false, cast)}\n${photoReferenceClause(photo!.character)}`
         : buildPagePrompt(item.prompt!, styleBible, styleAnchor, !!reference, cast)
@@ -239,6 +240,7 @@ function jobWorker(openaiKey: string): AttemptWorker<JobRequest, ImagePrompt> {
       // actually checked - the image prompt alone never contained them.
       brief: isCover ? COVER_REVIEW_BRIEF : pageScene(item.prompt!) + (item.prompt!.text ? `\nPage text: ${item.prompt!.text}` : ''),
       config: request.config,
+      coverCast,
       ...(!isCover && item.prompt?.textZone ? { textZone: item.prompt.textZone } : {}),
       ...(cast?.visible.length ? { expectedCast: cast.visible } : {}),
       ...(cast?.absent.length ? { absentCast: cast.absent } : {}),
@@ -347,7 +349,7 @@ serve(async (req) => {
       const suiteErrors: string[] = []
       // One image with the same generate->vision-review->retry gate the
       // page pipeline uses. A surface that never passes ships nothing.
-      const generateGated = async (basePrompt: string, label: string, brief: string, useReference: boolean): Promise<{ url: string; review: ImageReview }> => {
+      const generateGated = async (basePrompt: string, label: string, brief: string, useReference: boolean, coverCast?: string): Promise<{ url: string; review: ImageReview }> => {
         let url = ''
         let review: ImageReview = { pass: false, issues: ['not yet reviewed'] }
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -363,6 +365,7 @@ serve(async (req) => {
             label,
             brief,
             config: suiteConfig,
+            coverCast,
             referenceDataUrl: useReference ? suiteReference || undefined : undefined,
           })
           if (review.pass) break
@@ -372,7 +375,8 @@ serve(async (req) => {
 
       let cover: { url: string; review: ImageReview } | undefined
       try {
-        const r = await generateGated(buildCoverPrompt(suiteBible, suiteAnchor, !!suiteReference), COVER_REVIEW_LABEL, COVER_REVIEW_BRIEF, true)
+        const coverCast = coverCastRule(suiteConfig, body.sceneLedger)
+        const r = await generateGated(buildCoverPrompt(suiteBible, suiteAnchor, !!suiteReference, coverCast), COVER_REVIEW_LABEL, COVER_REVIEW_BRIEF, true, coverCast)
         if (r.url) cover = r
         else suiteErrors.push(`cover failed review: ${r.review.issues.join('; ')}`)
       } catch (coverError) {
@@ -642,7 +646,8 @@ serve(async (req) => {
     let coverReview: ImageReview | undefined
     if (includeCover) {
       try {
-        const coverPrompt = buildCoverPrompt(styleBible, styleAnchor, !!referenceUrl)
+        const coverCast = coverCastRule(prompts[0]?.config, body.sceneLedger)
+        const coverPrompt = buildCoverPrompt(styleBible, styleAnchor, !!referenceUrl, coverCast)
         console.log('Generating dedicated cover image')
         // Same vision gate as the inside pages: a rejected cover is
         // regenerated with feedback, and a cover that never passes is dropped
@@ -665,6 +670,7 @@ serve(async (req) => {
           coverReview = await reviewCandidate(openaiKey, reviewModel, coverUrl, {
             label: COVER_REVIEW_LABEL,
             brief: COVER_REVIEW_BRIEF,
+            coverCast,
             config: prompts[0]?.config,
             referenceDataUrl: referenceUrl || undefined,
           })
