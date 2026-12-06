@@ -46,7 +46,10 @@ begin
     values(p_job_id,p_user_id,'cancelled','{}'::jsonb)
     on conflict(id) do nothing;
   update public.image_jobs set status = 'cancelled', reference_url = null
-    where id = p_job_id and user_id = p_user_id;
+    where id = p_job_id and user_id = p_user_id and status <> 'done';
+  if not found then
+    return exists (select 1 from public.image_jobs where id = p_job_id and user_id = p_user_id and status = 'done');
+  end if;
   return found;
 end;
 $$;
