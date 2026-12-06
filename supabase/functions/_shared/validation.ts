@@ -11,6 +11,11 @@ export function validateStoryConfig(config: Record<string, unknown>): string | n
   if (!text(config.setting)) return 'Please choose a setting.';
   if (text(config.setting).length > 100) return 'Setting is too long (100 characters max).';
 
+  const style = config.imageStyle;
+  const imageStyle = text(typeof style === 'object' && style !== null ? (style as { other?: unknown }).other : style);
+  if (!imageStyle) return 'Please choose an illustration style.';
+  if (imageStyle.length > 100) return 'Illustration style is too long (100 characters max).';
+
   // Optional explicit cover title: no client input path exists yet, but a
   // config that carries one must stay inside the renderer's contract.
   const title = text(config.title);

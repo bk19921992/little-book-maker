@@ -42,8 +42,9 @@ export class SupabaseJobStore<R, P> implements JobStore<R, P> {
     return data as Job<R> | null
   }
 
-  private async selectItems(columns: string, jobId: string) {
-    return this.db.from('image_job_items').select(columns).eq('job_id', jobId).order('seq')
+  private async selectItems(columns: string, jobId: string, itemKey?: string) {
+    const query = this.db.from('image_job_items').select(columns).eq('job_id', jobId).order('seq')
+    return itemKey ? query.eq('item_key', itemKey) : query
   }
 
   async listItems(jobId: string): Promise<JobItem<P>[]> {
@@ -57,10 +58,10 @@ export class SupabaseJobStore<R, P> implements JobStore<R, P> {
     return ((data || []) as unknown as Record<string, unknown>[]).map((row) => ({ cover_style: null, ...row, image_url: null })) as JobItem<P>[]
   }
 
-  async listItemsWithImages(jobId: string): Promise<JobItem<P>[]> {
-    let { data, error } = await this.selectItems(`${ITEM_COLUMNS}, image_url`, jobId)
+  async listItemsWithImages(jobId: string, itemKey?: string): Promise<JobItem<P>[]> {
+    let { data, error } = await this.selectItems(`${ITEM_COLUMNS}, image_url`, jobId, itemKey)
     if (error && missingCoverStyleColumn(error)) {
-      ({ data, error } = await this.selectItems(`${ITEM_COLUMNS_BASE}, image_url`, jobId))
+      ({ data, error } = await this.selectItems(`${ITEM_COLUMNS_BASE}, image_url`, jobId, itemKey))
     }
     if (error) throw error
     return ((data || []) as unknown as Record<string, unknown>[]).map((row) => ({ cover_style: null, ...row })) as JobItem<P>[]
@@ -102,12 +103,12 @@ export class SupabaseJobStore<R, P> implements JobStore<R, P> {
   }
 
   async setReferenceIfUnset(jobId: string, url: string): Promise<void> {
-    const { error } = await this.db.from('image_jobs').update({ reference_url: url }).eq('id', jobId).is('reference_url', null)
+    const { error } = await this.db.from('image_jobs').update({ reference_url: url }).eq('id', jobId).is('reference_url', null).neq('status', 'cancelled')
     if (error) throw error
   }
 
   async setJobStatus(jobId: string, status: Job['status']): Promise<void> {
-    const { error } = await this.db.from('image_jobs').update({ status }).eq('id', jobId)
+    const { error } = await this.db.from('image_jobs').update({ status }).eq('id', jobId).neq('status', 'cancelled')
     if (error) throw error
   }
 

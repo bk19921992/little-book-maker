@@ -41,3 +41,15 @@ test('missing or broken storage never throws', () => {
   assert.doesNotThrow(() => clearCheckpoint(broken));
   assert.equal(loadCheckpoint(null), null);
 });
+
+test('pre-start checkpoint persists the same request key before any paid job', () => {
+  const s = memoryStorage();
+  assert.equal(saveCheckpoint('saved-key', config, s, 1000, true), true);
+  assert.equal(loadCheckpoint(s, 2000)?.jobId, 'saved-key');
+  assert.equal(loadCheckpoint(s, 2000)?.awaitingStart, true);
+  assert.equal(saveCheckpoint('saved-key', config, s, 2000), true);
+  assert.equal(loadCheckpoint(s, 3000)?.awaitingStart, undefined);
+  const full = { ...s, setItem() { throw new Error('full'); } };
+  assert.equal(saveCheckpoint('other-key', config, full, 3000, true), false);
+  assert.equal(loadCheckpoint(s, 4000)?.jobId, 'saved-key');
+});

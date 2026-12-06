@@ -50,3 +50,9 @@ test('missing, null or malformed optional cast arrays normalize safely to the un
  const lock=canonicalCastContext(config,null);assert.match(lock,/protagonist is unnamed/);assert.match(lock,/User-supplied child names: \[\]/);assert.match(lock,/User-supplied other characters: \[\]/)
  }
 })
+
+ test('one selected animal preset leads an unnamed book, with no invented human lead', () => {
+ const lock=canonicalCastContext({children:[],characters:['Brave mouse']},null)
+ assert.match(lock,/selected mouse is the lead/); assert.match(lock,/Do not add an unnamed human lead/)
+ assert.doesNotMatch(canonicalCastContext({children:['Pip'],characters:['Brave mouse']},null),/selected mouse is the lead/)
+})

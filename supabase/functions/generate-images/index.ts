@@ -1,3 +1,5 @@
+import { JOB_ID, readImageJobStatus } from './jobStatus.ts'
+import { MAX_CHAPTER_PAGES } from '../_shared/bookLength.ts'
 import { imageSceneIssues, pageCast, sceneContext, sceneGateVerdict, type SceneLedger } from '../_shared/sceneLedger.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { AuthError, requireUser, serviceClient, unauthorisedResponse } from "../_shared/auth.ts"
@@ -6,10 +8,10 @@ import { claimBook, bookPaymentRequired } from "../_shared/bookGate.ts"
 import { checkAndRecordUsage, tooManyRequestsResponse } from "../_shared/usage.ts"
 import { buildItems, MAX_ATTEMPTS, runStep, summarise, type AttemptWorker } from "./jobs.ts"
 import { SupabaseJobStore } from "./jobStore.ts"
-import { acceptedReferenceImage, BACK_COVER_REVIEW_BRIEF, BACK_COVER_REVIEW_LABEL, buildAnatomyPrompt, buildBackCoverPrompt, buildCoverArtDirectionPrompt, buildCoverPrompt, buildPagePrompt, buildReviewPrompt, buildStyleBible, COVER_REVIEW_BRIEF, COVER_REVIEW_LABEL, pickBackCoverSubject, type ImagePrompt, ART_DIRECTION_SKIPPED, artDirectionEnabled, artDirectionOutcome, interpretArtDirectionResponse, interpretReviewResponse, OPENAI_SIZES, pageScene, type ReviewVerdict, type ReviewContext, type StoryConfig, styleProfile, withReviewFeedback } from "./prompts.ts"
+import { acceptedReferenceImage, BACK_COVER_REVIEW_BRIEF, BACK_COVER_REVIEW_LABEL, buildAnatomyPrompt, buildBackCoverPrompt, buildCoverArtDirectionPrompt, buildCoverPrompt, buildPagePrompt, buildReviewPrompt, buildStyleBible, coverCastRule, COVER_REVIEW_BRIEF, COVER_REVIEW_LABEL, pickBackCoverSubject, type ImagePrompt, ART_DIRECTION_SKIPPED, artDirectionEnabled, artDirectionOutcome, interpretArtDirectionResponse, interpretReviewResponse, OPENAI_SIZES, pageScene, type ReviewVerdict, type ReviewContext, type StoryConfig, styleProfile, withReviewFeedback } from "./prompts.ts"
 import { ART_DIRECTION_TEST_MODEL, isServiceRoleRequest, runArtDirectionSelfTest } from "./artDirectionTest.ts"
 import { buildBlurbPrompt, validateBlurb } from "../_shared/blurb.ts"
-import { editImageWithReference, generateOneImage, preflightImageRequest, resolveImageModel, resolveImageQuality, resolveImageSize } from "./openai.ts"
+import { attemptsPerImage, editImageWithReference, generateOneImage, preflightImageRequest, resolveImageModel, resolveImageQuality, resolveImageSize } from "./openai.ts"
 import { CHARACTER_PHOTOS_BUCKET, photoReferenceClause, photoReferenceDataUrl, primaryPhotoCharacter, sceneMentionsCharacter } from "../_shared/characterPhotoReference.ts"
 
 interface ImageReview {
@@ -175,7 +177,6 @@ type JobRequest = {
   sceneLedger?: SceneLedger
 }
 
-const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // One generate -> review attempt for one job item: the same prompts, edit
 // fallback and review as the single-request path below.
@@ -212,8 +213,9 @@ function jobWorker(openaiKey: string): AttemptWorker<JobRequest, ImagePrompt> {
     const sceneText = item.prompt ? `${item.prompt.prompt || ''} ${item.prompt.visualBrief || ''} ${item.prompt.text || ''}` : ''
     const usePhoto = !!photo && sceneMentionsCharacter(sceneText, photo.character)
     const cast = isCover ? null : pageCast(request.sceneLedger, item.page!)
+    const coverCast = isCover ? coverCastRule(request.config, request.sceneLedger) : undefined
     const base = isCover
-      ? buildCoverPrompt(styleBible, styleAnchor, !!reference)
+      ? buildCoverPrompt(styleBible, styleAnchor, !!reference, coverCast)
       : usePhoto
         ? `${buildPagePrompt(item.prompt!, styleBible, styleAnchor, false, cast)}\n${photoReferenceClause(photo!.character)}`
         : buildPagePrompt(item.prompt!, styleBible, styleAnchor, !!reference, cast)
@@ -239,6 +241,7 @@ function jobWorker(openaiKey: string): AttemptWorker<JobRequest, ImagePrompt> {
       // actually checked - the image prompt alone never contained them.
       brief: isCover ? COVER_REVIEW_BRIEF : pageScene(item.prompt!) + (item.prompt!.text ? `\nPage text: ${item.prompt!.text}` : ''),
       config: request.config,
+      coverCast,
       ...(!isCover && item.prompt?.textZone ? { textZone: item.prompt.textZone } : {}),
       ...(cast?.visible.length ? { expectedCast: cast.visible } : {}),
       ...(cast?.absent.length ? { absentCast: cast.absent } : {}),
@@ -347,7 +350,7 @@ serve(async (req) => {
       const suiteErrors: string[] = []
       // One image with the same generate->vision-review->retry gate the
       // page pipeline uses. A surface that never passes ships nothing.
-      const generateGated = async (basePrompt: string, label: string, brief: string, useReference: boolean): Promise<{ url: string; review: ImageReview }> => {
+      const generateGated = async (basePrompt: string, label: string, brief: string, useReference: boolean, coverCast?: string): Promise<{ url: string; review: ImageReview }> => {
         let url = ''
         let review: ImageReview = { pass: false, issues: ['not yet reviewed'] }
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -363,6 +366,7 @@ serve(async (req) => {
             label,
             brief,
             config: suiteConfig,
+            coverCast,
             referenceDataUrl: useReference ? suiteReference || undefined : undefined,
           })
           if (review.pass) break
@@ -372,7 +376,8 @@ serve(async (req) => {
 
       let cover: { url: string; review: ImageReview } | undefined
       try {
-        const r = await generateGated(buildCoverPrompt(suiteBible, suiteAnchor, !!suiteReference), COVER_REVIEW_LABEL, COVER_REVIEW_BRIEF, true)
+        const coverCast = coverCastRule(suiteConfig, body.sceneLedger)
+        const r = await generateGated(buildCoverPrompt(suiteBible, suiteAnchor, !!suiteReference, coverCast), COVER_REVIEW_LABEL, COVER_REVIEW_BRIEF, true, coverCast)
         if (r.url) cover = r
         else suiteErrors.push(`cover failed review: ${r.review.issues.join('; ')}`)
       } catch (coverError) {
@@ -443,9 +448,14 @@ serve(async (req) => {
     // Durable job API (see jobs.ts). start: charge usage once and queue the
     // book; step: one generate->review attempt on the next item; status: all
     // items with their images, for resuming after a reload.
-    if (body.action === 'step' || body.action === 'status') {
+    if (body.action === 'step' || body.action === 'status' || body.action === 'cancel') {
       if (typeof body.jobId !== 'string' || !JOB_ID.test(body.jobId)) return json({ error: 'Unknown illustration job.' }, 400)
       const store = new SupabaseJobStore<JobRequest, ImagePrompt>(serviceClient())
+      if (body.action === 'cancel') {
+        const { data, error } = await serviceClient().rpc('cancel_keyed_image_job', { p_user_id: user.id, p_job_id: body.jobId })
+        if (error) throw error
+        return data === true ? json({ cancelled: true }) : json({ error: 'Unknown illustration job.' }, 404)
+      }
       if (body.action === 'step') {
         // Cover art direction runs as the post-pass hook ONLY when explicitly
         // enabled (COVER_ART_DIRECTION=on): it is a new paid completion, and
@@ -455,20 +465,19 @@ serve(async (req) => {
           ? ({ request, coverUrl }: { request: JobRequest; coverUrl: string }) =>
               directCoverStyle(openaiKey, Deno.env.get('OPENAI_REVIEW_MODEL') || 'gpt-4.1', coverUrl, request.config, request.title)
           : undefined
-        const result = await runStep(store, jobWorker(openaiKey), body.jobId, user.id, undefined, styleHook)
+        const result = await runStep(store, jobWorker(openaiKey), body.jobId, user.id, undefined, styleHook, attemptsPerImage)
         return result ? json(result) : json({ error: 'Unknown illustration job.' }, 404)
       }
-      const job = await store.getJob(body.jobId, user.id)
-      if (!job) return json({ error: 'Unknown illustration job.' }, 404)
-      const items = await store.listItemsWithImages(body.jobId)
-      return json({ jobStatus: job.status, items: items.map(summarise) })
+      const status = await readImageJobStatus(store, { ...body, jobId: body.jobId }, user.id, MAX_CHAPTER_PAGES)
+      return json(status.body, status.status)
     }
 
-    if (!Array.isArray(prompts) || prompts.length === 0) {
-      throw new Error('prompts must be a non-empty array')
+    // Cover-only recovery is a valid job; an otherwise empty job is not.
+    if (typeof includeCover !== 'boolean' || !Array.isArray(prompts) || (prompts.length === 0 && !includeCover)) {
+      return json({ error: 'Select at least one page or the cover to illustrate.' }, 400)
     }
-    if (prompts.length > 20) {
-      throw new Error('prompts must contain at most 20 pages')
+    if (prompts.length > MAX_CHAPTER_PAGES) {
+      return json({ error: `At most ${MAX_CHAPTER_PAGES} pages can be illustrated per job.` }, 400)
     }
 
     // Stale clients cannot start paid illustration work without a complete scene plan.
@@ -482,11 +491,12 @@ serve(async (req) => {
     // nothing. (The per-step worker resolves the same config again because a
     // step runs in a later invocation.) Each attempt makes exactly 1 image
     // call, hence MAX_ATTEMPTS per image.
+    const imageCount = prompts.length + (includeCover ? 1 : 0)
     const preflightFailure = preflightImageRequest(
       (key: string) => Deno.env.get(key),
       OPENAI_SIZES[pageSize] || '1024x1536',
-      (prompts as ImagePrompt[]).length + (includeCover ? 1 : 0),
-      MAX_ATTEMPTS,
+      imageCount,
+      attemptsPerImage(imageCount),
     )
     if (preflightFailure) {
       if (preflightFailure.detail) console.error('Image preflight config failure:', preflightFailure.detail)
@@ -494,13 +504,6 @@ serve(async (req) => {
     }
 
     if (body.action !== 'start') throw new Error('Unknown illustration action')
-    if (!await claimBook(serviceClient(), user.id, body.storyId)) return bookPaymentRequired(corsHeaders)
-
-    const limitMessage = await checkAndRecordUsage(serviceClient(), user.id, 'image', prompts.length + (includeCover ? 1 : 0))
-    if (limitMessage) {
-      return tooManyRequestsResponse(corsHeaders, limitMessage)
-    }
-
     if (body.action === 'start') {
       const store = new SupabaseJobStore<JobRequest, ImagePrompt>(serviceClient())
       const request: JobRequest = {
@@ -522,7 +525,29 @@ serve(async (req) => {
         return json({ error: 'Each page must have a unique page number.' }, 400)
       }
       const items = buildItems(pagePrompts, !!includeCover)
-      const jobId = await store.createJob(user.id, request, acceptedReferenceImage(body.referenceImage), items)
+      const reference = acceptedReferenceImage(body.referenceImage)
+      if (body.startKey !== undefined) {
+        if (typeof body.startKey !== 'string' || !JOB_ID.test(body.startKey)) return json({ error: 'Invalid illustration request key.' }, 400)
+        if (typeof body.storyId !== 'string' || !body.storyId || body.storyId.length > 100) return json({ error: 'Missing story id.' }, 400)
+        const configuredLimit = Number.parseInt(Deno.env.get('DAILY_IMAGE_LIMIT') || '100', 10)
+        const limit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 100
+        const { data, error } = await serviceClient().rpc('start_keyed_image_job', { p_user_id: user.id, p_job_id: body.startKey, p_story_id: body.storyId, p_request: request, p_reference_url: reference, p_items: items, p_daily_limit: limit })
+        if (error) throw error
+        if (data === 'payment') return bookPaymentRequired(corsHeaders)
+        if (data === 'limit') return tooManyRequestsResponse(corsHeaders, `You've reached today's illustration limit of ${limit}. Please come back tomorrow.`)
+        if (data === 'cancelled' || data === 'conflict') return json({ error: 'This illustration request cannot be restarted.' }, 409)
+        if (data !== 'created' && data !== 'existing') throw new Error('Unexpected illustration start result.')
+        return json({ jobId: body.startKey, items: (await store.listItems(body.startKey)).map(summarise) })
+      }
+      // Older clients omit the key; keep their existing contract during rollout.
+      if (!await claimBook(serviceClient(), user.id, body.storyId)) return bookPaymentRequired(corsHeaders)
+
+      const limitMessage = await checkAndRecordUsage(serviceClient(), user.id, 'image', prompts.length + (includeCover ? 1 : 0))
+      if (limitMessage) {
+        return tooManyRequestsResponse(corsHeaders, limitMessage)
+      }
+
+      const jobId = await store.createJob(user.id, request, reference, items)
       console.log('Illustration job started: user', user.id, 'job', jobId, 'items', items.length)
       return json({ jobId, items: items.map(summarise) })
     }
@@ -642,7 +667,8 @@ serve(async (req) => {
     let coverReview: ImageReview | undefined
     if (includeCover) {
       try {
-        const coverPrompt = buildCoverPrompt(styleBible, styleAnchor, !!referenceUrl)
+        const coverCast = coverCastRule(prompts[0]?.config, body.sceneLedger)
+        const coverPrompt = buildCoverPrompt(styleBible, styleAnchor, !!referenceUrl, coverCast)
         console.log('Generating dedicated cover image')
         // Same vision gate as the inside pages: a rejected cover is
         // regenerated with feedback, and a cover that never passes is dropped
@@ -665,6 +691,7 @@ serve(async (req) => {
           coverReview = await reviewCandidate(openaiKey, reviewModel, coverUrl, {
             label: COVER_REVIEW_LABEL,
             brief: COVER_REVIEW_BRIEF,
+            coverCast,
             config: prompts[0]?.config,
             referenceDataUrl: referenceUrl || undefined,
           })

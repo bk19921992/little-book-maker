@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { clearCheckpoint, loadCheckpoint, type GenerationCheckpoint } from '../lib/generationCheckpoint';
 import { saveBook } from '../lib/savedBooks';
+import { api } from '../api';
 import { supabase } from '@/integrations/supabase/client';
 import { MyBooks } from './MyBooks';
 import type { StoryConfig } from '../types';
@@ -44,15 +45,34 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
     setSavedBook(null);
     setStep('preview');
   };
-  const discardSavedBook = () => {
-    clearCheckpoint();
-    setSavedBook(null);
+  const [discardingSavedBook, setDiscardingSavedBook] = useState(false);
+  const [discardError, setDiscardError] = useState('');
+  const discardSavedBook = async () => {
+    if (!savedBook || discardingSavedBook) return;
+    setDiscardingSavedBook(true);
+    setDiscardError('');
+    try {
+      await api.cancelImageJob(savedBook.jobId);
+      clearCheckpoint();
+      setSavedBook(null);
+    } catch {
+      setDiscardError('Could not confirm cancellation. Try again before starting a new job.');
+    } finally {
+      setDiscardingSavedBook(false);
+    }
   };
 
   // My books: reopen a saved book in the editor, replacing whatever is open.
   const [myBooksOpen, setMyBooksOpen] = useState(false);
+  const [editorBusy, setEditorBusy] = useState(false);
+  const savingBook = useRef<Promise<unknown>>(Promise.resolve());
+  const queueBookSave = (userId: string, book: StoryConfig) => {
+    const save = savingBook.current.catch(() => {}).then(() => saveBook(supabase, userId, book));
+    savingBook.current = save;
+    return save;
+  };
   const openSavedBook = (book: StoryConfig) => {
-    updateConfig({ ...book, exports: undefined, coverImageUrl: book.coverImageUrl, coverImageReview: book.coverImageReview });
+    updateConfig({ ...book, exports: undefined, coverImageUrl: book.coverImageUrl, coverImageReview: book.coverImageReview, coverStyle: book.coverStyle, continuityReview: book.continuityReview, illustrationRepair: book.illustrationRepair });
     setStep(book.scenePlanDraft ? 'preview' : 'edit');
   };
 
@@ -65,15 +85,16 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
     if (currentStep !== 'edit' && currentStep !== 'export' && !config.scenePlanDraft) return;
     // Cheap change fingerprint: text plus each picture's length and tail.
     const pic = (url?: string) => (url ? `${url.length}:${url.slice(-24)}` : '');
-    const snapshot = JSON.stringify([config.storyId, (config.pages || []).map((p) => [p.page, p.text, pic(p.imageUrl), p.imageLocked]), pic(config.coverImageUrl),config.outline?.sceneLedger,config.scenePlanDraft]);
+    const snapshot = JSON.stringify([config.storyId, (config.pages || []).map((p) => [p.page, p.text, pic(p.imageUrl), p.imageLocked]), pic(config.coverImageUrl),config.outline?.sceneLedger,config.scenePlanDraft, config.illustrationRepair]);
     if (snapshot === lastSaved.current) return;
     const timer = setTimeout(() => {
-      saveBook(supabase, user.id, config)
+      if (editorBusy) return;
+      queueBookSave(user.id, config)
         .then(() => { lastSaved.current = snapshot; })
         .catch((error) => console.error('Autosave failed', error));
     }, 1500);
     return () => clearTimeout(timer);
-  }, [user, config, currentStep]);
+  }, [user, config, currentStep, editorBusy]);
 
   // A step change is a new screen: start it at the top. Without this the
   // old scroll position carries over and the sticky header covers the new
@@ -126,7 +147,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
 
             {user && (
               <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-between sm:justify-start">
-                <Button variant="outline" size="sm" onClick={() => setMyBooksOpen(true)} className="flex items-center gap-2">
+                <Button variant="outline" size="sm" disabled={editorBusy} onClick={() => setMyBooksOpen(true)} className="flex items-center gap-2">
                   <BookOpen className="w-4 h-4" />
                   My books
                 </Button>
@@ -137,6 +158,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
                 <Button
                   variant="outline"
                   size="sm"
+                  disabled={editorBusy}
                   onClick={() => signOut().catch((err) => console.error('Failed to sign out', err))}
                   className="flex items-center gap-2"
                 >
@@ -178,7 +200,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
       </header>
 
       {user && (
-        <MyBooks open={myBooksOpen} userId={user.id} onOpenChange={setMyBooksOpen} onOpenBook={openSavedBook} />
+        <MyBooks key={user.id} open={myBooksOpen} userId={user.id} onOpenChange={setMyBooksOpen} onOpenBook={openSavedBook} />
       )}
 
       {/* Main Content */}
@@ -202,8 +224,9 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
                   Your book{savedBook.config.children?.length ? ` for ${savedBook.config.children.join(' & ')}` : ''} was still being illustrated. Pick up where it left off?
                 </span>
                 <span className="flex gap-2">
-                  <Button size="sm" onClick={resumeSavedBook}>Resume</Button>
-                  <Button size="sm" variant="outline" onClick={discardSavedBook}>Discard</Button>
+                  <Button size="sm" disabled={discardingSavedBook} onClick={resumeSavedBook}>Resume</Button>
+                  <Button size="sm" variant="outline" disabled={discardingSavedBook} onClick={discardSavedBook}>Cancel job</Button>
+                  {discardError && <p role="status">{discardError}</p>}
                 </span>
               </AlertDescription>
             </Alert>
@@ -233,6 +256,12 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
         
         {currentStep === 'edit' && (
           <PageEditor
+            key={config.storyId}
+            onIllustrationBusy={setEditorBusy}
+            saveIllustrationCheckpoint={async book => {
+              if (!user) throw new Error('Sign in to save your illustration job.');
+              await queueBookSave(user.id, book);
+            }}
             config={config}
             onConfigChange={updateConfig}
             onNext={handleNext}

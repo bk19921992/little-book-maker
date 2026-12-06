@@ -7,7 +7,7 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Loader2, BookOpen, Image, Sparkles, CheckCircle, AlertCircle } from 'lucide-react';
-import { StoryConfig, StoryPage, StoryOutline, StyleBible, PageSizePreset, PageLayout, OutlineItem } from '../types';
+import { StoryConfig, StoryPage, StoryOutline, StyleBible, PageSizePreset, PageLayout } from '../types';
 import { api } from '../api';
 import { pagesNeedingTextFix, validateStoryConfig } from '../lib/validation';
 import { toast } from 'sonner';
@@ -58,7 +58,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
   // be resumed without starting (or paying for) the book again.
   const { user } = useAuth();
   const [showBookCheckout, setShowBookCheckout] = useState(false);
-  const [pendingJob, setPendingJob] = useState<{ jobId: string; book: StoryConfig } | null>(null);
+  const [pendingJob, setPendingJob] = useState<{ jobId: string; book: StoryConfig; awaitingStart?: boolean } | null>(null);
   // Set when the illustration job finished with pictures missing: the way
   // forward is the editor's regenerate, not a "complete" claim.
   const [incompleteMissing, setIncompleteMissing] = useState<string[] | null>(null);
@@ -202,20 +202,6 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
       // Step 3: Illustrations, as a durable server-side job: one image
       // attempt per call, so no request hits the edge time limit, and the
       // job survives dropped connections and page reloads.
-      // Build a quick lookup for outline data
-      const outlineByPage = new Map<number, OutlineItem>(planResponse.outline.pages.map((p: OutlineItem) => [p.page, p]));
-      const imagePrompts = writeResponse.pages
-        .filter((p) => p && p.page !== undefined)
-        .map((p) => {
-          const outline = outlineByPage.get(p.page) || ({} as Partial<OutlineItem>);
-          return {
-            page: p.page,
-            prompt: outline.imagePrompt || outline.visualBrief || 'storybook scene',
-            text: p.text,
-            visualBrief: outline.visualBrief,
-          };
-        });
-
       const book: StoryConfig = {
         ...config,
         ...formatUpdates,
@@ -253,9 +239,9 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
         return;
       }
       toast.info('Creating AI illustrations...');
-      const { jobId } = await api.startImageJob(effectivePageSize, effectivePageLayout, imagePrompts, true, imageConfig(book), storyId, undefined, planResponse.outline.sceneLedger);
-      saveCheckpoint(jobId, book);
-      await illustrate(jobId, book);
+      const key = crypto.randomUUID();
+      if (!saveCheckpoint(key, book, undefined, undefined, true)) throw new Error('Could not save illustration progress on this device. No drawing request was sent.');
+      await startAndIllustrate(key, book);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to generate story';
       setError(errorMessage);
@@ -354,12 +340,37 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
     }
   };
 
+  const startAndIllustrate = async (key: string, book: StoryConfig) => {
+    setPendingJob({ jobId: key, book, awaitingStart: true });
+    const outline = book.outline;
+    if (!outline || !book.storyId) throw new Error('This saved book does not have a complete scene plan.');
+    const outlineByPage = new Map(outline.pages.map(page => [page.page, page]));
+    const prompts = (book.pages || []).map(page => {
+      const planned = outlineByPage.get(page.page);
+      return { page: page.page, prompt: planned?.imagePrompt || planned?.visualBrief || 'storybook scene', text: page.text, visualBrief: planned?.visualBrief };
+    });
+    const { jobId } = await api.startImageJob(book.pageSize, book.pageLayout, prompts, true, imageConfig(book), book.storyId, undefined, outline.sceneLedger, book.title, key);
+    if (jobId !== key) throw new Error('Server did not confirm the saved illustration request.');
+    saveCheckpoint(key, book);
+    await illustrate(key, book);
+  };
+
+  const continueIllustrations = async (jobId: string, book: StoryConfig, awaitingStart?: boolean) => {
+    try {
+      if (awaitingStart) await startAndIllustrate(jobId, book);
+      else await illustrate(jobId, book);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not confirm the illustration job. Resume to try the same job.');
+      setCurrentStep('idle');
+    }
+  };
+
   const resumeIllustrations = async () => {
     if (!pendingJob) return;
     setError(null);
     setIncompleteMissing(null);
     setIsGenerating(true);
-    await illustrate(pendingJob.jobId, pendingJob.book);
+    await continueIllustrations(pendingJob.jobId, pendingJob.book, pendingJob.awaitingStart);
     setIsGenerating(false);
   };
 
@@ -373,7 +384,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
     setIncompleteMissing(null);
     setIsGenerating(true);
     toast.info('Picking up your illustrations where they left off...');
-    illustrate(resume.jobId, resume.config).finally(() => setIsGenerating(false));
+    continueIllustrations(resume.jobId, resume.config, resume.awaitingStart).finally(() => setIsGenerating(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resume]);
 

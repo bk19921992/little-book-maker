@@ -512,14 +512,19 @@ export const SetupForm: React.FC<SetupFormProps> = ({
                 />
               </div>
               <div className="space-y-2">
-                <Label>Pets</Label>
+                <Label htmlFor="pet-description">Describe your pet (optional)</Label>
                 <Input
-                  placeholder="cat named Whiskers"
+                  id="pet-description"
+                  placeholder="Milo, a black Labrador"
+                  aria-describedby="pet-description-help"
                   value={config.personal.pets || ''}
                   onChange={(e) => onConfigChange({
                     personal: { ...config.personal, pets: e.target.value }
                   })}
                 />
+                <p id="pet-description-help" className="text-xs text-muted-foreground">
+                  Add the name, kind or breed, and colour so your pet looks the same throughout the book.
+                </p>
               </div>
             </div>
             <div className="space-y-2">

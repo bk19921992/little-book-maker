@@ -52,7 +52,7 @@ export interface JobItem<P = unknown> {
 export interface Job<R = unknown> {
   id: string
   user_id: string
-  status: 'running' | 'done'
+  status: 'running' | 'done' | 'cancelled'
   request: R
   reference_url: string | null
 }
@@ -136,10 +136,12 @@ export async function runStep<R, P>(
   userId: string,
   now: () => Date = () => new Date(),
   afterAcceptedCover?: AfterAcceptedCover<R>,
+  attemptLimitForCount: (imageCount: number) => number = () => MAX_ATTEMPTS,
 ): Promise<StepResult | null> {
   const job = await store.getJob(jobId, userId)
-  if (!job) return null
+  if (!job || job.status === 'cancelled') return null
   const items = await store.listItems(jobId)
+  const attemptLimit = attemptLimitForCount(items.length)
   const remainingAfter = (doneKey?: string) =>
     items.filter((i) => !isTerminal(i) && i.item_key !== doneKey).length
 
@@ -151,10 +153,10 @@ export async function runStep<R, P>(
   if (next === 'busy') return { jobStatus: 'running', outcome: 'busy', remaining: remainingAfter() }
 
   // Attempts already spent (including any lost to a call that died mid-way).
-  if (next.attempts >= MAX_ATTEMPTS) {
+  if (next.attempts >= attemptLimit) {
     const error = next.last_issues?.length
-      ? `Quality review failed after ${MAX_ATTEMPTS} attempts: ${next.last_issues.join('; ')}`
-      : `Illustration did not complete after ${MAX_ATTEMPTS} attempts`
+      ? `Quality review failed after ${attemptLimit} attempts: ${next.last_issues.join('; ')}`
+      : `Illustration did not complete after ${attemptLimit} attempts`
     await store.updateItem(jobId, next.item_key, { status: 'failed', error, lease_until: null })
     return finish(store, jobId, { ...next, status: 'failed', error, lease_until: null }, remainingAfter(next.item_key))
   }
@@ -162,6 +164,7 @@ export async function runStep<R, P>(
   const claimedAt = now()
   const claimed = await store.claimItem(jobId, next.item_key, next.attempts, claimedAt, new Date(claimedAt.getTime() + LEASE_MS))
   if (!claimed) return { jobStatus: 'running', outcome: 'busy', remaining: remainingAfter() }
+  if ((await store.getJob(jobId, userId))?.status !== 'running') return null
   const attempt = next.attempts + 1
 
   let patch: Partial<JobItem<P>>
@@ -175,7 +178,7 @@ export async function runStep<R, P>(
       // A rejected page never becomes the reference; the cover never does.
       if (next.page !== null && !job.reference_url) await store.setReferenceIfUnset(jobId, url)
       let coverStyle: unknown
-      if (next.page === null && afterAcceptedCover) {
+      if (next.page === null && afterAcceptedCover && (await store.getJob(jobId, userId))?.status === 'running') {
         try {
           coverStyle = await afterAcceptedCover({ request: job.request, coverUrl: url })
         } catch (styleError) {
@@ -193,13 +196,13 @@ export async function runStep<R, P>(
       const updatedPass = { ...next, ...patch, ...(coverStyle !== undefined ? { cover_style: coverStyle } : {}) } as JobItem<P>
       return finish(store, jobId, updatedPass, remainingAfter(next.item_key))
     } else {
-      patch = attempt >= MAX_ATTEMPTS
-        ? { status: 'failed', attempts: attempt, last_issues: review.issues, review, error: `Quality review failed after ${MAX_ATTEMPTS} attempts: ${review.issues.join('; ')}`, lease_until: null }
+      patch = attempt >= attemptLimit
+        ? { status: 'failed', attempts: attempt, last_issues: review.issues, review, error: `Quality review failed after ${attemptLimit} attempts: ${review.issues.join('; ')}`, lease_until: null }
         : { status: 'pending', attempts: attempt, last_issues: review.issues, lease_until: null }
     }
   } catch (attemptError) {
     const message = attemptError instanceof Error ? attemptError.message : String(attemptError)
-    patch = attempt >= MAX_ATTEMPTS
+    patch = attempt >= attemptLimit
       ? { status: 'failed', attempts: attempt, error: message, lease_until: null }
       : { status: 'pending', attempts: attempt, lease_until: null }
   }

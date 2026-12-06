@@ -1,7 +1,7 @@
 import { ScenePlanRepair } from './ScenePlanRepair';
 import { sceneLedgerIssues } from '../../supabase/functions/_shared/sceneLedger';
 import { pageTextChangeUpdates } from '../lib/backMatter';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -23,17 +23,19 @@ import {
 import { StoryConfig, StoryPage } from '../types';
 import { imageConfig, pickReferenceImage } from '../lib/imageRequest';
 import { applyJobItems, runImageJob } from '../lib/imageJob';
-import { editorExportIssues, fitPageLines, countWords, getPageTextStatus, getWordCountStatus, pageFitAdvice, wordCountTargets } from '../lib/validation';
+import { editorExportIssues, fitPageLines, pagesNeedingTextFix, countWords, getPageTextStatus, getWordCountStatus, pageFitAdvice, wordCountTargets } from '../lib/validation';
 import { chapterStartingAt } from '../lib/chapters';
-import { toast } from 'sonner';
 import { api } from '../api';
 import { ContinuityReview } from './ContinuityReview';
+import { editorIllustrationFailures, illustrationInputsFingerprint, missingIllustrationPages } from '../lib/editorIllustrations';
 
 interface PageEditorProps {
   config: StoryConfig;
   onConfigChange: (updates: Partial<StoryConfig>) => void;
   onNext: () => void;
   onBack: () => void;
+  onIllustrationBusy: (busy: boolean) => void;
+  saveIllustrationCheckpoint: (book: StoryConfig) => Promise<void>;
 }
 
 export const PageEditor: React.FC<PageEditorProps> = ({
@@ -41,11 +43,18 @@ export const PageEditor: React.FC<PageEditorProps> = ({
   onConfigChange,
   onNext,
   onBack,
+  saveIllustrationCheckpoint,
+  onIllustrationBusy,
 }) => {
   const [continuityReady, setContinuityReady] = useState(false);
   const [selectedPage, setSelectedPage] = useState(1);
   const [isRegeneratingImage, setIsRegeneratingImage] = useState(false);
 
+  const [illustrationMessage, setIllustrationMessage] = useState('');
+  const [illustrationFailures, setIllustrationFailures] = useState<string[]>([]);
+  const illustrationLock = useRef(false);
+  const latestBook = useRef(config);
+  latestBook.current = config;
   const pages = config.pages || [];
   const currentPage = pages.find(p => p.page === selectedPage);
   const targets = wordCountTargets(config.readingLevel, config.pageSize);
@@ -70,46 +79,119 @@ export const PageEditor: React.FC<PageEditorProps> = ({
     onConfigChange({ pages: updatedPages });
   };
 
-  const regenerateImage = async (pageNumber: number) => {
-    if (!config.outline) {
-      toast.error('Generate a plan before regenerating images.');
+  // Keep the job ID on the saved book before stepping it. Switching away or
+  // closing the tab cannot start a second job when the customer returns.
+  const runIllustrationRepair = async (requestedPages: number[], includeCover = false) => {
+    if (illustrationLock.current) return;
+    const book = config;
+    const outline = book.outline;
+    const storyId = book.storyId;
+    if (!outline || !storyId || sceneLedgerIssues(outline.sceneLedger, book.lengthPages).length) {
+      setIllustrationMessage('Review the scene plan before generating more pictures. Your existing book is unchanged.');
       return;
     }
-
-    const outlinePage = config.outline.pages.find(p => p.page === pageNumber);
-    const storyPage = pages.find(p => p.page === pageNumber);
-    if (!outlinePage || !storyPage) {
-      toast.error('Unable to find story data for this page.');
+    const badText = pagesNeedingTextFix(pages, book.readingLevel, book.pageSize);
+    if (badText.length) {
+      setIllustrationMessage(`Fix the text on page${badText.length === 1 ? '' : 's'} ${badText.join(', ')} before drawing pictures.`);
       return;
     }
-
-    const sceneIssues = sceneLedgerIssues(config.outline.sceneLedger,config.lengthPages);
-    if (sceneIssues.length) { toast.error('This older scene plan needs a continuity update before generating more pictures. Your current book is unchanged.'); return; }
+    const previous = book.illustrationRepair;
+    const targetPages = previous?.requestedPages ?? requestedPages;
+    const targetCover = previous?.includeCover ?? includeCover;
+    const prompts = targetPages.flatMap(page => {
+      const plan = outline.pages.find(p => p.page === page);
+      const story = pages.find(p => p.page === page && !p.imageLocked);
+      return plan && story ? [{ page, prompt: plan.imagePrompt || plan.visualBrief || 'storybook illustration', text: story.text, visualBrief: plan.visualBrief }] : [];
+    });
+    if (prompts.length !== targetPages.length || (!prompts.length && !targetCover && !previous?.jobId)) return;
+    illustrationLock.current = true;
     setIsRegeneratingImage(true);
+    onIllustrationBusy(true);
+    setIllustrationFailures([]);
+    setIllustrationMessage('Connecting to the illustration job…');
+    let repair = previous;
     try {
-      const prompt = outlinePage.imagePrompt || outlinePage.visualBrief || 'storybook illustration';
-      // Chain the new page to an accepted (QA-checked) page of this book so
-      // it keeps the same child, pets and toy. It runs as a one-item job, so
-      // up to three attempts never hit the edge time limit.
-      const reference = pickReferenceImage(pages.filter((p) => p.imageReview !== 'unreviewed'), pageNumber);
-      const { jobId } = await api.startImageJob(config.pageSize, config.pageLayout, [
-        { page: pageNumber, prompt, text: storyPage.text, visualBrief: outlinePage.visualBrief },
-      ], false, imageConfig(config), config.storyId || '', reference, config.outline.sceneLedger);
-      const result = applyJobItems(pages, await runImageJob(api, jobId));
-
-      if (result.failedPages.length) {
-        toast.error(`The new picture for page ${pageNumber} didn't pass our quality check, so the current one is kept. Please try again.`);
-      } else {
-        onConfigChange({ pages: result.pages });
-        toast.success(`Illustration updated for page ${pageNumber}`);
+      const fingerprint = await illustrationInputsFingerprint(book);
+      if (repair && repair.fingerprint !== fingerprint) {
+        setIllustrationMessage('The title, text or other illustration settings changed after this job began. Cancel the old job before starting another.');
+        return;
       }
+      if (!repair) {
+        const prepared = { startKey: crypto.randomUUID(), fingerprint, requestedPages: targetPages, includeCover: targetCover };
+        await saveIllustrationCheckpoint({ ...book, illustrationRepair: prepared });
+        repair = prepared;
+        onConfigChange({ illustrationRepair: repair });
+      }
+      if (!repair.jobId) {
+        if (!repair.startKey) throw new Error('The drawing job has no saved request key.');
+        const reference = pickReferenceImage(pages.filter(p => p.imageReview === 'passed'), targetPages.length === 1 ? targetPages[0] : -1);
+        const { jobId } = await api.startImageJob(book.pageSize, book.pageLayout, prompts, targetCover, imageConfig(book), storyId, reference, outline.sceneLedger, book.title, repair.startKey);
+        if (jobId !== repair.startKey) throw new Error('Server did not confirm the saved illustration request.');
+        repair = { ...repair, jobId };
+        await saveIllustrationCheckpoint({ ...book, illustrationRepair: repair });
+        onConfigChange({ illustrationRepair: repair });
+      }
+      const items = await runImageJob(api, repair.jobId, {
+        onItem: item => setIllustrationMessage(item.page === null
+          ? 'Cover attempt finished; checking the result…'
+          : `Page ${item.page} finished; checking the result…`),
+      });
+      const current = latestBook.current;
+      if (await illustrationInputsFingerprint(current) !== fingerprint) {
+        setIllustrationMessage('The book changed while the job was running; the new pictures were not applied.');
+        return;
+      }
+      const result = applyJobItems(current.pages || [], items);
+      const failures = editorIllustrationFailures(items);
+      const updates = {
+        pages: result.pages,
+        ...(result.coverImageUrl ? { coverImageUrl: result.coverImageUrl, coverImageReview: result.coverImageReview, coverStyle: result.coverStyle } : {}),
+        illustrationRepair: undefined,
+      };
+      await saveIllustrationCheckpoint({ ...current, ...updates });
+      onConfigChange(updates);
+      setIllustrationFailures(failures);
+      setIllustrationMessage(failures.length
+        ? 'The job finished. Existing pictures were kept wherever a new one did not pass.'
+        : 'The illustration job finished. Review the pictures before exporting.');
     } catch (error) {
-      console.error('Image regeneration failed', error);
-      toast.error('Failed to regenerate image');
+      console.error('Editor illustration job interrupted', error);
+      setIllustrationMessage(repair
+        ? 'We lost contact with the drawing job. Choose Resume illustrations to continue the same job.'
+        : 'Could not save the drawing job. No drawing request was sent.');
     } finally {
+      illustrationLock.current = false;
       setIsRegeneratingImage(false);
+      onIllustrationBusy(false);
     }
   };
+
+  const cancelIllustrationRepair = async () => {
+    const repair = config.illustrationRepair;
+    if (illustrationLock.current || !repair) return;
+    const id = repair.jobId ?? repair.startKey;
+    if (!id) return;
+    illustrationLock.current = true;
+    setIsRegeneratingImage(true);
+    onIllustrationBusy(true);
+    try {
+      await api.cancelImageJob(id);
+      await saveIllustrationCheckpoint({ ...config, illustrationRepair: undefined });
+      onConfigChange({ illustrationRepair: undefined });
+      setIllustrationMessage('Drawing job cancelled. An illustration already being drawn may still finish. Existing pictures are unchanged.');
+    } catch {
+      setIllustrationMessage('Could not confirm cancellation. Try cancelling again before starting another job.');
+    } finally {
+      illustrationLock.current = false;
+      setIsRegeneratingImage(false);
+      onIllustrationBusy(false);
+    }
+  };
+
+  const missingPages = missingIllustrationPages(config);
+  const missingCover = !config.coverImageUrl && pages.some(page => !page.imageLocked);
+  const hasIllustrationRepair = !!config.illustrationRepair;
+  const illustrationControlsLocked = isRegeneratingImage || hasIllustrationRepair;
 
   const getPageStatus = (page: StoryPage) => {
     const wordStatus = getPageTextStatus(page.text, config.readingLevel, config.pageSize);
@@ -125,6 +207,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
   const exportIssues = editorExportIssues(pages, config.readingLevel, config.pageSize);
   const canExport = pages.length > 0 && exportIssues.length === 0;
   const fitLinesForPage = (pageNumber: number) => {
+    if (illustrationControlsLocked) return;
     const page = pages.find(p => p.page === pageNumber);
     if (!page) return;
     const fitted = fitPageLines(page.text, config.readingLevel, config.pageSize);
@@ -142,6 +225,25 @@ export const PageEditor: React.FC<PageEditorProps> = ({
         </p>
       </div>
 
+      {(missingPages.length > 0 || missingCover || hasIllustrationRepair || illustrationMessage) && (
+        <section className="story-card space-y-3 p-4" aria-label="Illustration jobs">
+          <h2 className="font-semibold">Finish illustrations</h2>
+          <p>{missingPages.length} page{missingPages.length === 1 ? '' : 's'} missing art{missingCover ? '; the cover also needs a picture' : ''}.</p>
+          {illustrationMessage && <p role="status">{illustrationMessage}</p>}
+          {illustrationFailures.length > 0 && <ul className="list-disc pl-6" aria-label="Pictures not completed">
+            {illustrationFailures.map(message => <li key={message}>{message}</li>)}
+          </ul>}
+          {hasIllustrationRepair ? <div className="flex flex-wrap gap-2">
+            <Button disabled={isRegeneratingImage} onClick={() => runIllustrationRepair([])}>Resume illustrations</Button>
+            <Button variant="outline" disabled={isRegeneratingImage} onClick={cancelIllustrationRepair}>Cancel old job</Button>
+          </div> : (missingPages.length > 0 || missingCover) && (
+            <Button disabled={isRegeneratingImage} onClick={() => runIllustrationRepair(missingPages, missingCover)}>
+              Draw missing illustrations
+            </Button>
+          )}
+        </section>
+      )}
+
       {!canExport && (
         <Alert>
           <AlertTriangle className="h-4 w-4" />
@@ -157,7 +259,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                       Review page {issue.page}
                     </Button>
                     {issue.canFitLines && (
-                      <Button variant="outline" size="sm" onClick={() => fitLinesForPage(issue.page)}>
+                      <Button variant="outline" size="sm" onClick={() => fitLinesForPage(issue.page)} disabled={illustrationControlsLocked}>
                         Fit lines on page {issue.page}
                       </Button>
                     )}
@@ -259,6 +361,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <Textarea
+                    disabled={illustrationControlsLocked}
                     value={currentPage.text}
                     onChange={(e) => updatePageText(currentPage.page, e.target.value)}
                     placeholder="Write your story text here..."
@@ -282,6 +385,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                           <Button
                             variant="outline"
                             size="sm"
+                            disabled={illustrationControlsLocked}
                             onClick={() => fitLinesForPage(currentPage.page)}
                           >
                             Fit lines
@@ -305,6 +409,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                       <div className="flex items-center space-x-2">
                         <Switch
                           id={`lock-${currentPage.page}`}
+                          disabled={illustrationControlsLocked}
                           checked={currentPage.imageLocked || false}
                           onCheckedChange={() => toggleImageLock(currentPage.page)}
                         />
@@ -318,8 +423,8 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => regenerateImage(currentPage.page)}
-                          disabled={isRegeneratingImage}
+                          onClick={() => runIllustrationRepair([currentPage.page])}
+                          disabled={illustrationControlsLocked}
                         >
                           <RefreshCw className={`w-4 h-4 mr-2 ${isRegeneratingImage ? 'animate-spin' : ''}`} />
                           Regenerate
@@ -349,7 +454,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => regenerateImage(currentPage.page)}
+                        onClick={() => runIllustrationRepair([currentPage.page])}
                         disabled={isRegeneratingImage}
                         className="mt-2"
                       >
@@ -374,16 +479,16 @@ export const PageEditor: React.FC<PageEditorProps> = ({
 
       <ContinuityReview config={config} onConfigChange={onConfigChange} onReady={setContinuityReady} />
 
-      <ScenePlanRepair config={config} onConfigChange={onConfigChange} />
+      {!illustrationControlsLocked && <ScenePlanRepair config={config} onConfigChange={onConfigChange} />}
       {/* Action Buttons */}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-        <Button variant="outline" onClick={onBack} className="w-full sm:w-auto">
+        <Button variant="outline" disabled={illustrationControlsLocked} onClick={onBack} className="w-full sm:w-auto">
           Back to Preview
         </Button>
         
         <Button
           onClick={onNext}
-          disabled={!canExport || !continuityReady}
+          disabled={!canExport || !continuityReady || illustrationControlsLocked}
           size="lg"
           className="px-4 sm:px-8 py-3 text-base sm:text-lg font-medium w-full sm:w-auto"
         >

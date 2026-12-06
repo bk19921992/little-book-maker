@@ -1,6 +1,8 @@
+import { animalLead } from '../_shared/animalLead.ts'
 // Pure prompt/style helpers for generate-images. Kept free of remote imports
 // so they can be unit tested (prompts.test.ts) without network access.
 
+import type { SceneLedger } from '../_shared/sceneLedger.ts'
 import { clampCoverStyle } from '../_shared/coverStyle.ts'
 
 export type StoryConfig = {
@@ -86,6 +88,7 @@ export interface ReviewContext {
   // it can even amplify them).
   expectedCast?: string[]
   absentCast?: string[]
+  coverCast?: string
 }
 
 // The vision reviewer's instructions for one candidate image.
@@ -95,10 +98,10 @@ export function buildReviewPrompt(ctx: ReviewContext): string {
     "You are the quality-control reviewer for a personalised children's picture book. This illustration must pass your review before it can ship to a paying customer.",
     '',
     'BOOK CONTEXT:',
-    `- Child protagonist: ${(cfg.children || []).join(' and ') || 'a child'} (a human child)`,
+    !ctx.coverCast && animalLead(cfg) ? `- Main character: the ${animalLead(cfg)} (animal, not human). Do not accept a human protagonist.` : ctx.coverCast ? '- Cover lead and species: follow the strict cover cast below, not a generic human-child assumption.' : `- Child protagonist: ${(cfg.children || []).join(' and ') || 'a child'} (a human child)`,
     `- Supporting characters: ${(cfg.characters || []).join(', ') || 'as described'}`,
     `- Setting: ${cfg.setting || 'as described'}`,
-    cfg.personal?.favouriteToy ? `- Recurring toy: ${cfg.personal.favouriteToy}` : '',
+    cfg.personal?.favouriteToy ? `- Locked recurring toy: ${cfg.personal.favouriteToy}. When the brief shows it, reject a different shape, species or colour; do not accept a substitute or a second toy as the same object.` : '',
     cfg.personal?.pets ? `- Pet: ${cfg.personal.pets}` : '',
     `- Illustration style: ${resolveImageStyle(cfg.imageStyle)}`,
     `- This image is: ${ctx.label}`,
@@ -112,9 +115,10 @@ export function buildReviewPrompt(ctx: ReviewContext): string {
     '3. CONSISTENCY: characters that contradict the book context (wrong species, wrong recurring toy, two different-looking versions of the same child in one image).',
     ...(ctx.expectedCast?.length || ctx.absentCast?.length ? [
       `3a. CAST: this page is planned to show ONLY: ${(ctx.expectedCast || []).join(', ') || 'no recurring characters'}. Reject if a planned character who should be visible is missing, or if any recurring character from the book who is NOT planned for this page is visible${ctx.absentCast?.length ? ` (this page must NOT show: ${ctx.absentCast.join(', ')})` : ''}. The reference image shows how those characters look, not who belongs in this scene - a recognisable recurring character in the wrong scene is a reject even when drawn perfectly. Unnamed background strangers (a crowd, other children at nursery) are fine unless one is clearly a recurring character.`] : []),
+    ctx.coverCast ? `3a. FRONT COVER CAST: ${ctx.coverCast} Reject any additional living figure or character, including pets, wildlife or background figures, even if they appear in the reference or seem natural for the setting. Supporting characters are optional.` : '',
     '3b. SPECIES-FACE MATCH: every creature\'s face must belong to its species. A human-like face on an animal body (an owl, badger, rabbit or toy with a human child\'s face) or an animal muzzle on a human body is ALWAYS a reject, even if the eye and limb counts are correct.',
     '3c. TEXT MATCH: when the scene brief or page text names clothing, colours, props or a setting (for example a yellow shirt, a dino toy, an outdoor scene), the image must match it. A mismatch a reader would notice (the text says yellow shirt, the picture shows stripes; the story is outdoors, the child wears pyjamas while the text describes day clothes) is a reject. Sleepwear is fine when the text has the child in sleepwear.',
-    ctx.referenceDataUrl ? '4. MATCH TO REFERENCE: the child, each recurring supporting character and the recurring toy in IMAGE 2 must be recognisably the same individual as in IMAGE 1 - same face, hair, skin tone, outfit palette and toy design, allowing for pose, expression and scene-appropriate clothing changes. A redesigned character or a different-looking toy is a reject.' : '',
+    ctx.referenceDataUrl && ctx.coverCast ? '4. MATCH TO REFERENCE: Each depicted cover character must be the same individual and species as in the accepted story art when that character is present there. Reject any figure that is not allowed by the cover cast.' : ctx.referenceDataUrl ? '4. MATCH TO REFERENCE: the child, each recurring supporting character and the recurring toy in IMAGE 2 must be recognisably the same individual as in IMAGE 1 - same face, hair, skin tone, outfit palette and toy design, allowing for pose, expression and scene-appropriate clothing changes. A redesigned character or a different-looking toy is a reject.' : '',
     `${ctx.referenceDataUrl ? '5' : '4'}. APPROPRIATENESS: anything frightening, violent or unsuitable for a bedtime story.`,
     ctx.textZone ? `${ctx.referenceDataUrl ? '6' : '5'}. TEXT ZONE: the ${describeTextZone(ctx.textZone)} of the image is reserved for printed words. Reject if any face, head, character, or important prop sits in or overlaps that area - it must read as calm, empty background.` : '',
     '',
@@ -252,6 +256,7 @@ function orientationWord(size: string): string {
 // characters, palette and rendering style stay consistent across the book.
 export function buildStyleBible(config: StoryConfig | undefined, size: string, pageLayout: string): string {
   const c = config || {}
+  const lead = animalLead(c)
   const mainChild = c.children && c.children.length
     ? c.children.join(' and ')
     : 'the child protagonist'
@@ -270,8 +275,9 @@ export function buildStyleBible(config: StoryConfig | undefined, size: string, p
     profile
       ? `Rendering style: ${resolveImageStyle(c.imageStyle)} - ${profile.technique}. This exact technique must be consistent across every page of this book.`
       : `Rendering style: ${resolveImageStyle(c.imageStyle)}, consistent across every page of this book.`,
-    `Main child: ${mainChild} (human child). The same child, with the same face, hair and proportions, must appear on every page they feature in. Clothing and props follow each page's story text: when the text names clothing, colours or props, they must match the text, even when that differs from earlier pages (a child can get dressed).`,
+    lead ? `Main character: the ${lead}, never a human child. Preserve the same natural face and markings on every page.` : `Main child: ${mainChild} (human child). The same child, with the same face, hair and proportions, must appear on every page they feature in. Clothing and props follow each page's story text: when the text names clothing, colours or props, they must match the text, even when that differs from earlier pages (a child can get dressed).`,
     `Supporting characters: ${characters}. Draw each animal species with its accurate natural markings and face (an owl has a feathered face and beak, a badger has black-and-white face stripes - never a human-like face on an animal), and keep each character's appearance identical on every page.`,
+    c.personal?.favouriteToy ? `RECURRING OBJECT IDENTITY: the favourite toy is ${c.personal.favouriteToy}. Wherever the scene calls for it, draw this one exact toy, with the same shape, material and colour. Where it is hidden, absent or not yet found, do not show it. Never replace it with another toy or decorative object.` : '',
     pets ? `Pet companion: ${pets} (animal, not human). Keep the pet the same species, breed and coloring on every page.` : '',
     `Setting: ${setting}.`,
     `Colour palette: ${palette}${favouriteColour ? `, featuring the child's favourite colour ${favouriteColour}` : ''}.`,
@@ -280,7 +286,7 @@ export function buildStyleBible(config: StoryConfig | undefined, size: string, p
     pageLayout === 'overlay'
       ? 'This page prints with a solid text band across the bottom: keep the bottom third of the scene calm, simple and uncluttered (sky, floor, grass, bedding) and keep every face and important subject fully inside the upper two-thirds - nothing important may cross the bottom-third line.'
       : 'This page prints with the artwork above a text band: keep every face and important subject inside the upper two-thirds of the image, well away from the bottom edge - the print crop trims the bottom of the artwork.',
-    `Species rule: the child is always human; pets and animal characters are always animals. Never blend the two.`,
+    lead ? 'Species rule: the lead is an animal. Do not add a human protagonist.' : `Species rule: the child is always human; pets and animal characters are always animals. Never blend the two.`,
   ]
 
   return lines.filter(Boolean).join('\n')
@@ -342,35 +348,48 @@ export function buildPagePrompt(promptData: ImagePrompt, styleBible: string, sty
 // design guidance for exactly that layout: one large focal moment, a story
 // cue in the upper third, one warm light, thumbnail-scale readability and
 // trim safety.
-export function buildCoverPrompt(styleBible: string, styleAnchor: string, hasReference: boolean): string {
+export function coverCastRule(config?: StoryConfig, ledger?: SceneLedger): string {
+  const list = (value: unknown) => Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string' && !!x.trim()).map(x => x.trim()) : []
+  const heroes = list(config?.children)
+  const declared = [...list(config?.characters), ...list([config?.personal?.pets])]
+  const planned = Array.isArray(ledger?.scenes) ? ledger.scenes.flatMap(scene => list(scene?.characters)) : []
+  const supporting = [...new Set([...declared, ...planned])]
+  const toy = list([config?.personal?.favouriteToy])[0]
+  const animal = animalLead(config)
+  const lead = animal ? `only the ${animal} as lead; never add a human protagonist` : heroes.length ? heroes.join(', ') : planned.length ? 'only the lead depicted in the approved story art, preserving their actual species (no extra human child if the lead is an animal)' : config?.characters?.length ? 'the actual lead from this book, preserving their actual species; an unnamed human is only allowed if the reference actually includes one' : 'the unnamed child protagonist'
+  return `Allowed on the cover: ${lead}${supporting.length ? `; optional supporting cast from this book only: ${supporting.join(', ')}` : '; no additional cast'}${toy ? `; the supplied toy ${toy} can appear only as a toy, not a new living character` : ''}. Do not invent or add people, pets, wildlife, background figures, or mascots. Do not extrapolate new characters from the setting, style, or reference.`
+}
+
+export function buildCoverPrompt(styleBible: string, styleAnchor: string, hasReference: boolean, cast = coverCastRule()): string {
   return [
     hasReference
       ? "This is the FRONT COVER of the same children's picture book as the reference image."
       : "Front cover illustration for a personalised children's picture book.",
     hasReference
-      ? 'Keep the EXACT same characters, style, linework, lighting and colour palette as the reference image.'
+      ? 'Match style, linework, lighting and colour palette. Use the reference only for the appearance of allowed figures; it does not add to the cast.'
       : '',
     '',
     'STYLE BIBLE (must match the inside pages exactly):',
-    styleBible,
+    styleBible.split('\n').filter(line => !/^(Main child:|Species rule:)/.test(line)).join('\n'),
     '',
     'COVER ILLUSTRATION: a full-frame, self-contained scene. It is printed uncropped inside a frame; the title is typeset separately, outside the art.',
     '- Fill the whole square. No reserved empty area, no blank band of sky or wall, no border, frame, vignette fade or white edges. The painted scene runs to all four edges.',
-    '- ONE moment: the main child with the supporting character(s), in the most appealing situation from the middle of the story, not its first or last page. A promise of the story, not a summary.',
-    '- Scale: characters are large. The main child fills 60-70% of the frame height. Each face is at least one sixth of the frame width.',
-    '- Placement: the child\'s face sits just above centre, slightly left or right of the midline. Supporting characters touch or overlap the child so the group forms one connected silhouette.',
-    '- Gaze: the child looks at the supporting character or straight out at the reader. Never towards a frame edge.',
+    `COVER CAST LOCK: ${cast}`,
+    '- ONE moment: the actual story lead alone or with an allowed supporting character, in an appealing situation from the middle of the story. A promise of the story, not a summary.',
+    '- Scale: characters are large. The lead fills 60-70% of the frame height. Each face is at least one sixth of the frame width.',
+    '- Placement: the lead\'s face sits just above centre, slightly left or right of the midline. If present, supporting characters touch or overlap the lead so the group forms one connected silhouette.',
+    '- Gaze: the lead looks straight out or at an allowed supporting character at the reader. Never towards a frame edge.',
     '- Setting: the upper third carries one clear cue for the story type (night window and stars for bedtime, treetops for a forest adventure). Keep it simpler than an interior page: fewer objects, larger shapes, lower contrast.',
-    '- Light: one light source, warm light on faces. Lightest value and strongest accent colour on the main child; background in mid-tones; corners slightly darker.',
+    '- Light: one light source, warm light on faces. Lightest value and strongest accent colour on the lead; background in mid-tones; corners slightly darker.',
     '- Edges: no faces, hands or important props in the outer 6%. Nothing cut in half by the edge.',
-    '- THUMBNAIL TEST: at 3cm wide the child and the mood still read.',
+    '- THUMBNAIL TEST: at 3cm wide the lead and the mood still read.',
     '- No text, letters, numbers, logos or signature anywhere - illustration only.',
     styleAnchor,
   ].filter(Boolean).join('\n')
 }
 
-export const COVER_REVIEW_LABEL = 'the front cover of the book (a full-frame scene: the painted art fills the whole square with no reserved title space; the main child is large and the clear focal point)'
-export const COVER_REVIEW_BRIEF = 'front cover: a full-frame, self-contained scene with the painted art running to all four edges (no blank band or reserved title space), one large focal moment with the main child filling most of the frame height, the child\'s face just above centre, gazes into the page or out at the reader, one warm light source, and bold simple shapes that would still read at thumbnail size'
+export const COVER_REVIEW_LABEL = 'the front cover of the book (a full-frame scene: the painted art fills the whole square with no reserved title space; the lead character is large and the clear focal point)'
+export const COVER_REVIEW_BRIEF = 'front cover: a full-frame, self-contained scene with the painted art running to all four edges (no blank band or reserved title space), one large focal moment with the lead character filling most of the frame height, the lead\'s face just above centre, gazes into the page or out at the reader, one warm light source, and bold simple shapes that would still read at thumbnail size'
 
 // Retry hygiene: only the LATEST rejection is fed back (stacking notes
 // bloats the prompt and dilutes the scene), and the style lock is repeated
@@ -497,7 +516,7 @@ export function buildBackCoverPrompt(styleBible: string, styleAnchor: string, su
       ? "This is the BACK COVER spot illustration of the same children's picture book as the reference image."
       : "Back cover spot illustration for a personalised children's picture book.",
     hasReference
-      ? 'Keep the EXACT same characters, style, linework, lighting and colour palette as the reference image.'
+      ? 'Match style, linework, lighting and colour palette. Use the reference only for the appearance of allowed figures; it does not add to the cast.'
       : '',
     '',
     'STYLE BIBLE (must match the inside pages exactly):',

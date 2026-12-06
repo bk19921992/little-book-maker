@@ -1,3 +1,4 @@
+import { animalLead } from '../_shared/animalLead.ts'
 import { canonicalCastContext } from '../story-write/bookDraft.ts';
 import { sceneGateVerdict, sceneLedgerIssues, SCENE_PLAN_INSTRUCTIONS } from '../_shared/sceneLedger.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
@@ -132,11 +133,12 @@ serve(async (req) => {
     // capacity; story-write re-applies the contract for the chosen format.
     const planRange = wordRange(config.readingLevel, config.formatMode === 'auto' ? undefined : config.pageSize)
 
+    const lead = animalLead(config)
     const styleBible = {
       palette: config.palette,
       heroDescription: config.children.length > 0 
         ? `A friendly child named ${config.children[0]} with warm features`
-        : "A friendly child with warm, expressive features",
+        : lead ? `An unnamed ${lead} with warm, expressive features; no human protagonist` : "A friendly child with warm, expressive features",
       clothing: "Comfortable, age-appropriate clothing in soft colors",
       moodWords: ["gentle", "warm", "magical", "cozy", "wonder"],
       renderingStyle: typeof config.imageStyle === 'string' ? config.imageStyle : config.imageStyle.other,
@@ -170,7 +172,7 @@ CONTINUITY & CAST LOCK (owner direction 23 Nov 2026 - a book that contradicts it
 - One comfort object only: pick a single toy (the favourite toy above, if given), name it once, and keep that exact name and description on every page it appears. It never changes colour, species or form.
 - Pets obey the setting: a pet stays where it belongs (e.g. the dog stays home during nursery/school hours and greets the child on return). Never place a pet somewhere it could not be.
 - Time-of-day arc: keep lighting and activity chronological across the book (morning -> day -> evening). No bedtime phrasing in morning or daytime scenes.
-- Rhyme & voice: if the narration style or story type calls for rhyme, write in a consistent AABB or ABCB ballad meter with TRUE rhymes only (no near-rhymes), readable aloud without stumbling. Keep one consistent POV (third-person limited on the child) across every page.
+- Rhyme & voice: if the narration style or story type calls for rhyme, write in a consistent AABB or ABCB ballad meter with TRUE rhymes only (no near-rhymes), readable aloud without stumbling. Keep one consistent POV (third-person limited on the lead) across every page.
 - Negative space: every imagePrompt must name where clean, uncluttered, low-contrast space is left for printed text (e.g. 'soft empty sky in the upper third'), so no page needs a blank text-only plate.
 
 CRITICAL READING LEVEL REQUIREMENTS:

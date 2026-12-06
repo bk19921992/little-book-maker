@@ -1,3 +1,4 @@
+import { animalLead } from '../_shared/animalLead.ts'
 import { canonicalCastContext, generateBookDraft } from './bookDraft.ts';
 import { sceneGateVerdict, sceneLedgerIssues, sceneContext } from '../_shared/sceneLedger.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
@@ -7,8 +8,9 @@ import { serviceClient } from "../_shared/auth.ts"
 import { claimBook, bookPaymentRequired } from "../_shared/bookGate.ts"
 import { validateStoryConfig } from "../_shared/validation.ts"
 import { castDetailLines, speciesRule } from "./castText.ts"
-import { contractViolations, endsComplete, lineBudget, lineShapeViolations, MAX_LINE_CHARS, MAX_LINE_WORDS, packLines, pageLines, wordRange } from "../_shared/textContract.ts"
+import { contractViolations, endsComplete, lineBudget, MAX_LINE_CHARS, MAX_LINE_WORDS, wordRange } from "../_shared/textContract.ts"
 import { buildTitlePrompt, validateTitle } from "../_shared/title.ts"
+import { fitStoryPage } from './fitPage.ts'
 import { CRAFT_RULES } from "./craftRules.ts"
 
 serve(async (req) => {
@@ -122,7 +124,7 @@ ${CRAFT_RULES}
 - Write ONLY the story text for this page, nothing else
 - STRICTLY follow the reading level requirements above
 - Use the specified narration style: ${config.narrationStyle}
-- ${config.children.length ? 'Include the supplied child names naturally, unchanged.' : 'The child is unnamed. Use the child or consistent pronouns, never invent a name.'}
+- ${config.children.length ? 'Include the supplied child names naturally, unchanged.' : 'The lead is unnamed. Use the species or role in the cast lock or consistent pronouns, never invent a name.'}
 - ${speciesRule(config)}
 - Incorporate ALL personal details where appropriate and natural
 - Keep within the target word count and never exceed the hard limit (count your words before finishing)
@@ -148,6 +150,9 @@ ${CRAFT_RULES}
     const revisionContext = `${castLock}\nWHOLE-BOOK DRAFT (do not change identities or contradict adjacent pages):\n${wholeBookDraft}`
     const pagePromises = pagePrompts.map(async ({ pageOutline }: { pageOutline: { page: number; wordCount?: number; wordsTarget?: number } }) => {
       let pageText = draft.get(pageOutline.page)!
+      const originalText = pageText
+      const fit = (text: string, trim = false) => fitStoryPage(text, config.readingLevel, config.pageSize, trim)
+      pageText = fit(pageText) ?? pageText
 
       const countWords = (t: string) => t.split(/\s+/).filter(Boolean).length
       const { min, max } = range
@@ -174,9 +179,11 @@ ${CRAFT_RULES}
         })
         if (!adjust.ok) break
         const adj = await adjust.json()
-        const candidate = (adj.choices?.[0]?.message?.content || '').trim()
+        const choice = adj.choices?.[0]
+        if (choice?.finish_reason === 'length') continue
+        const candidate = (choice?.message?.content || '').trim()
         if (candidate.length < 10) break
-        pageText = candidate
+        if (endsComplete(candidate) || !endsComplete(pageText)) pageText = candidate
       }
       // Line-format enforcement (typesetting contract): the export typesets
       // hard lines and soft-wraps anything too long, which swells the paper
@@ -199,87 +206,47 @@ ${CRAFT_RULES}
         })
         if (rebreak.ok) {
           const rb = await rebreak.json()
-          const candidate = (rb.choices?.[0]?.message?.content || '').trim()
-          if (candidate.length >= 10) pageText = candidate
+          const choice = rb.choices?.[0]
+          if (choice?.finish_reason === 'length') continue
+          const candidate = (choice?.message?.content || '').trim()
+          if (candidate.length >= 10 && (endsComplete(candidate) || !endsComplete(pageText))) pageText = candidate
         } else {
           break
         }
       }
-      if (contractViolations(pageText, config.readingLevel, config.pageSize).length) {
-        // Deterministic convergence when the LLM passes did not. The band's
-        // char budget (MAX_LINE_CHARS) binds before the word ceiling for
-        // ordinary copy, so a page can be inside its word range and still
-        // not typeset: repack, then drop trailing whole lines (never
-        // mid-line cuts), repacking after each drop, until the shared
-        // contract passes or the page would fall below its word minimum.
-        // A slightly shorter page beats stopping the whole book at the
-        // editor wall; every drop is logged. Rhyme placement degrades on
-        // this path - it is the safety net, not the norm.
-        pageText = packLines(pageText)
-        console.log(`Mechanical rebreak applied to page ${pageOutline.page} (LLM passes did not converge)`)
-        for (let guard = 0; guard < 12 && contractViolations(pageText, config.readingLevel, config.pageSize).length; guard++) {
-          const lines = pageLines(pageText)
-          if (lines.length <= 1) break
-          const next = lines.slice(0, -1).join('\n')
-          if (countWords(next) < min) break
-          pageText = packLines(next)
-          console.warn(`Dropped the trailing line on page ${pageOutline.page} to meet the text contract`)
+      pageText = fit(pageText) ?? pageText
+      if (needsRebreak(pageText)) {
+        const pageDetail = pagePrompts[pageOutline.page - 1].writingPrompt
+        const repairTarget = Math.min(max, min + 2)
+        for (let attempt = 0; attempt < 2 && needsRebreak(pageText); attempt++) {
+          const finish = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${openaiKey}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: 'gpt-4.1',
+              messages: [
+                { role: 'system', content: "Write complete, age-appropriate children's story pages for a strict typesetting budget." },
+                { role: 'user', content: `${castLock}\n\n${pageDetail}\n\nFINAL CORRECTION FOR PAGE ${pageOutline.page}: This overrides the earlier target word count. Write ${min} to ${repairTarget} words TOTAL, not a word more. Count the words. Use simple, short words, ${lineRule}, and use two short, complete sentences where needed. Hard line breaks may go within a sentence. If it ends mid-sentence, which cannot ship, redo the page; do not just add punctuation. Keep the page scene beat and cast. Return ONLY the new page text, no counts or commentary.\n\nFix: ${contractViolations(pageText, config.readingLevel, config.pageSize).join('; ')}` }
+              ],
+              max_completion_tokens: 600
+            }),
+            signal: AbortSignal.timeout(20_000),
+          }).catch(() => null)
+          if (!finish?.ok) break
+          const fj = await finish.json().catch(() => null)
+          const choice = fj?.choices?.[0]
+          const candidate = (typeof choice?.message?.content === 'string' ? choice.message.content : '').trim()
+          if (choice?.finish_reason === 'length' || !endsComplete(candidate)) continue
+          pageText = fit(candidate) ?? pageText
         }
-        // A mid-sentence stop is the one breach repacking cannot fix. Trim
-        // back to the last complete sentence instead (never mid-word), as
-        // long as the page keeps its word minimum; otherwise leave it flagged
-        // for the editor gate.
-        if (!endsComplete(pageText)) {
-          const flat = pageText.replace(/\s+/g, ' ').trim()
-          const re = /[.!?…]['\"’”)]?/g
-          let mm: RegExpExecArray | null, end = -1
-          while ((mm = re.exec(flat))) end = mm.index + mm[0].length
-          const cut = end > 0 ? flat.slice(0, end).trim() : ''
-          if (cut && countWords(cut) >= min) {
-            pageText = packLines(cut)
-            console.warn(`Trimmed page ${pageOutline.page} to the last complete sentence to meet the text contract`)
-          }
-        }
-        if (!endsComplete(pageText)) {
-          // One focused paid pass when the mechanics could not finish the
-          // final sentence (every prefix either broke the word minimum or
-          // stayed incomplete): completing the thought beats shipping a
-          // fragment. Bounded to this failure path, two attempts.
-          for (let attempt = 0; attempt < 2 && !endsComplete(pageText); attempt++) {
-            console.log(`Finishing the final sentence on page ${pageOutline.page} (attempt ${attempt + 1})`)
-            const finish = await fetch('https://api.openai.com/v1/chat/completions', {
-              method: 'POST',
-              headers: { 'Authorization': `Bearer ${openaiKey}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                model: 'gpt-4.1',
-                messages: [
-                  { role: 'system', content: 'You finish children\'s story pages so they end on a complete sentence.' },
-                  { role: 'user', content: `${revisionContext}\n\nThis page ends mid-sentence, which cannot ship. Rewrite it so it ENDS WITH A COMPLETE SENTENCE (closing punctuation), ${min}-${max} words, format: newline-separated lines, ${lineRule}. Complete or drop the unfinished final thought; keep the story beat, canonical cast identities and UK English. Return ONLY the rewritten text.\n\nText:\n"""${pageText}"""` }
-                ],
-                max_completion_tokens: 600
-              })
-            })
-            if (!finish.ok) break
-            const fj = await finish.json()
-            const candidate = (fj.choices?.[0]?.message?.content || '').trim()
-            const cw = countWords(candidate)
-            if (candidate.length >= 10 && cw >= min && cw <= max) pageText = candidate
-          }
-        }
-        const remaining = contractViolations(pageText, config.readingLevel, config.pageSize)
-        if (remaining.length) {
-          // Should not happen for copy at or above the word minimum: the
-          // band holds the minimum even at the char cap. If it does, export
-          // steps the type tier down; the floor tier's QA fails the page.
-          console.warn(`Page ${pageOutline.page} still exceeds the text contract after deterministic trimming: ${remaining.join('; ')}`)
-        }
+      }
+      if (needsRebreak(pageText) && !/rhym/i.test(`${config.narrationStyle} ${config.storyType}`)) {
+        pageText = fit(pageText, true) ?? fit(originalText, true) ?? pageText
       }
       const contractIssues = contractViolations(pageText, config.readingLevel, config.pageSize)
       if (contractIssues.length) {
-        // Recoverable, not silent: the text ships intact (no deterministic
-        // cutting - that would trade meaning for a green light) and the page
-        // is flagged so the customer fixes it in the editor, whose gate uses
-        // the same shared contract and blocks export until it passes.
+        // Do not invent or cut through a sentence just to pass export. If
+        // neither rewrite nor complete-sentence trim is valid, flag the page.
         console.warn(`Page ${pageOutline.page} needs an editor fix for the text contract: ${contractIssues.join('; ')}`)
       }
       console.log(`Final text length for page ${pageOutline.page}:`, countWords(pageText))
@@ -304,7 +271,7 @@ ${CRAFT_RULES}
     let title: string | undefined
     const openingText = pages.slice(0, 2).map((pg: { text: string }) => pg.text).join('\n')
     if (openingText.trim()) {
-      const childName = Array.isArray(config.children) ? config.children[0] : undefined
+      const childName = Array.isArray(config.children) ? config.children[0] || (animalLead(config) && `the ${animalLead(config)}`) : undefined
       const storyText = pages.map((pg: { text: string }) => pg.text).join('\n')
       const titleBase = buildTitlePrompt({ childName, storyType: config.storyType, openingText })
       let rejectReason = ''

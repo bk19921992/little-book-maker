@@ -93,8 +93,8 @@ generation defaults to `gpt-image-2.5-sunburst` at `medium` quality
 optional `OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_SIZE` and `OPENAI_IMAGE_QUALITY`
 secrets if needed. Quality is limited to `low`/`medium`/`high`, and each book
 is bounded to `MAX_IMAGE_CALLS_PER_JOB` OpenAI image-generation calls
-(default 63: the largest supported book, 20 pages + cover, x 3 attempts at 1
-image call each) - a bound that documents the existing maximum envelope
+(default 63: a 20-page picture book plus cover, x 3 attempts at 1
+image call each; chapter books with more than 21 images get two tries per image to stay below the same ceiling) - a bound that documents the existing maximum envelope
 rather than adding a new restriction, and not a monetary cap; review and
 story-text calls are bounded separately. A failed reference edit fails the
 attempt with the real error and never falls back to plain generation, which
