@@ -1,3 +1,4 @@
+import { MAX_PICTURE_PAGES, MAX_CHAPTER_PAGES } from '../../supabase/functions/_shared/bookLength.ts';
 import type { StoryConfig, ReadingLevel, ValidationError, PageSizePreset } from '../types';
 import { contractViolations, lineBudget, packLines, wordRange } from '../../supabase/functions/_shared/textContract.ts';
 
@@ -29,7 +30,7 @@ export const validateStoryConfig = (config: StoryConfig): ValidationError[] => {
   }
 
   // Page length validation
-  const maxPages = config.bookType === 'chaptered' ? 24 : 20;
+  const maxPages = config.bookType === 'chaptered' ? MAX_CHAPTER_PAGES : MAX_PICTURE_PAGES;
   if (config.lengthPages < 6 || config.lengthPages > maxPages) {
     errors.push({ field: 'lengthPages', message: `Story length must be between 6 and ${maxPages} pages` });
   }

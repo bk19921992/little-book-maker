@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import {
   ALLOWED_IMAGE_QUALITIES,
   DEFAULT_IMAGE_MODEL,
+  attemptsPerImage,
   DEFAULT_MAX_IMAGE_CALLS_PER_JOB,
   editImageWithReference,
   generateOneImage,
@@ -55,14 +56,16 @@ test('size override is validated against the supported set', () => {
 })
 
 test('per-book image-call bound covers the largest book the product can express', () => {
-  // 20 pages + cover (21 images) x 3 attempts x 1 call per attempt
+  // 20 pages + cover x 3 attempts x 1 call per attempt
   assert.equal(DEFAULT_MAX_IMAGE_CALLS_PER_JOB, 63)
   assert.equal(maxImageCallsPerJob(noEnv), DEFAULT_MAX_IMAGE_CALLS_PER_JOB)
   assert.equal(maxImageCallsPerJob((k) => k === 'MAX_IMAGE_CALLS_PER_JOB' ? '150' : undefined), 150)
   assert.equal(maxImageCallsPerJob((k) => k === 'MAX_IMAGE_CALLS_PER_JOB' ? 'junk' : undefined), DEFAULT_MAX_IMAGE_CALLS_PER_JOB)
-  // The app's maximum book (21 images, 6 calls each) exactly fits the default.
-  assert.equal(imageCallBoundRejection(21, 3, 63), null)
+  // Longest chapter book does not increase the existing 63-call ceiling.
+  assert.equal(imageCallBoundRejection(25, attemptsPerImage(25), 63), null)
   assert.match(imageCallBoundRejection(22, 3, 63) || '', /image-call limit of 63/)
+  assert.equal(attemptsPerImage(21), 3)
+  assert.equal(attemptsPerImage(25), 2)
   // A lowered env bound rejects truthfully, naming the bound.
   assert.match(imageCallBoundRejection(4, 6, 21) || '', /image-call limit of 21/)
 })
@@ -98,11 +101,11 @@ test('preflight validates config before the call bound and never consumes quota'
   assert.equal(badConfig!.message, 'Image generation is not configured correctly')
   assert.match(badConfig!.detail || '', /OPENAI_IMAGE_QUALITY/)
   // Valid config + oversized book: 400 call-bound rejection.
-  const tooBig = preflightImageRequest(noEnv, '1024x1536', 22, 3)
+  const tooBig = preflightImageRequest(noEnv, '1024x1536', 26, 3)
   assert.equal(tooBig?.status, 400)
   assert.match(tooBig!.message, /image-call limit/)
   // Valid config + the largest supported book: passes.
-  assert.equal(preflightImageRequest(noEnv, '1024x1536', 21, 3), null)
+  assert.equal(preflightImageRequest(noEnv, '1024x1536', 25, attemptsPerImage(25)), null)
   // Bad size override is a config failure too.
   const badSize = preflightImageRequest((k) => k === 'OPENAI_IMAGE_SIZE' ? '800x800' : undefined, '1024x1536', 7, 3)
   assert.equal(badSize?.status, 500)

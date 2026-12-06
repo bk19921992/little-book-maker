@@ -1,3 +1,4 @@
+import { MAX_CHAPTER_PAGES } from '../_shared/bookLength.ts'
 import { imageSceneIssues, pageCast, sceneContext, sceneGateVerdict, type SceneLedger } from '../_shared/sceneLedger.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { AuthError, requireUser, serviceClient, unauthorisedResponse } from "../_shared/auth.ts"
@@ -9,7 +10,7 @@ import { SupabaseJobStore } from "./jobStore.ts"
 import { acceptedReferenceImage, BACK_COVER_REVIEW_BRIEF, BACK_COVER_REVIEW_LABEL, buildAnatomyPrompt, buildBackCoverPrompt, buildCoverArtDirectionPrompt, buildCoverPrompt, buildPagePrompt, buildReviewPrompt, buildStyleBible, coverCastRule, COVER_REVIEW_BRIEF, COVER_REVIEW_LABEL, pickBackCoverSubject, type ImagePrompt, ART_DIRECTION_SKIPPED, artDirectionEnabled, artDirectionOutcome, interpretArtDirectionResponse, interpretReviewResponse, OPENAI_SIZES, pageScene, type ReviewVerdict, type ReviewContext, type StoryConfig, styleProfile, withReviewFeedback } from "./prompts.ts"
 import { ART_DIRECTION_TEST_MODEL, isServiceRoleRequest, runArtDirectionSelfTest } from "./artDirectionTest.ts"
 import { buildBlurbPrompt, validateBlurb } from "../_shared/blurb.ts"
-import { editImageWithReference, generateOneImage, preflightImageRequest, resolveImageModel, resolveImageQuality, resolveImageSize } from "./openai.ts"
+import { attemptsPerImage, editImageWithReference, generateOneImage, preflightImageRequest, resolveImageModel, resolveImageQuality, resolveImageSize } from "./openai.ts"
 import { CHARACTER_PHOTOS_BUCKET, photoReferenceClause, photoReferenceDataUrl, primaryPhotoCharacter, sceneMentionsCharacter } from "../_shared/characterPhotoReference.ts"
 
 interface ImageReview {
@@ -459,20 +460,27 @@ serve(async (req) => {
           ? ({ request, coverUrl }: { request: JobRequest; coverUrl: string }) =>
               directCoverStyle(openaiKey, Deno.env.get('OPENAI_REVIEW_MODEL') || 'gpt-4.1', coverUrl, request.config, request.title)
           : undefined
-        const result = await runStep(store, jobWorker(openaiKey), body.jobId, user.id, undefined, styleHook)
+        const result = await runStep(store, jobWorker(openaiKey), body.jobId, user.id, undefined, styleHook, attemptsPerImage)
         return result ? json(result) : json({ error: 'Unknown illustration job.' }, 404)
       }
       const job = await store.getJob(body.jobId, user.id)
       if (!job) return json({ error: 'Unknown illustration job.' }, 404)
-      const items = await store.listItemsWithImages(body.jobId)
-      return json({ jobStatus: job.status, items: items.map(summarise) })
+      const itemKey = body.itemKey;
+      if (itemKey !== undefined && (typeof itemKey !== 'string' || !/^(cover|page:(?:[1-9]|1[0-9]|2[0-4]))$/.test(itemKey))) {
+        return json({ error: 'Unknown illustration item.' }, 400)
+      }
+      const items = body.summaryOnly === true
+        ? await store.listItems(body.jobId)
+        : await store.listItemsWithImages(body.jobId, itemKey)
+      return json({ jobStatus: job.status, items: items.map(summarise), ...(body.summaryOnly === true ? { summaryOnly: true } : {}) })
     }
 
-    if (!Array.isArray(prompts) || prompts.length === 0) {
-      throw new Error('prompts must be a non-empty array')
+    // Cover-only recovery is a valid job; an otherwise empty job is not.
+    if (typeof includeCover !== 'boolean' || !Array.isArray(prompts) || (prompts.length === 0 && !includeCover)) {
+      return json({ error: 'Select at least one page or the cover to illustrate.' }, 400)
     }
-    if (prompts.length > 20) {
-      throw new Error('prompts must contain at most 20 pages')
+    if (prompts.length > MAX_CHAPTER_PAGES) {
+      return json({ error: `At most ${MAX_CHAPTER_PAGES} pages can be illustrated per job.` }, 400)
     }
 
     // Stale clients cannot start paid illustration work without a complete scene plan.
@@ -486,11 +494,12 @@ serve(async (req) => {
     // nothing. (The per-step worker resolves the same config again because a
     // step runs in a later invocation.) Each attempt makes exactly 1 image
     // call, hence MAX_ATTEMPTS per image.
+    const imageCount = prompts.length + (includeCover ? 1 : 0)
     const preflightFailure = preflightImageRequest(
       (key: string) => Deno.env.get(key),
       OPENAI_SIZES[pageSize] || '1024x1536',
-      (prompts as ImagePrompt[]).length + (includeCover ? 1 : 0),
-      MAX_ATTEMPTS,
+      imageCount,
+      attemptsPerImage(imageCount),
     )
     if (preflightFailure) {
       if (preflightFailure.detail) console.error('Image preflight config failure:', preflightFailure.detail)

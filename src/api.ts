@@ -66,9 +66,10 @@ class APIClient {
     config: ImageConfig,
     storyId: string,
     referenceImage?: string,
-    sceneLedger?: SceneLedger
+    sceneLedger?: SceneLedger,
+    title?: string
   ): Promise<{ jobId: string; items: ImageJobItem[] }> {
-    return this.invokeFunction('generate-images', { action: 'start', pageSize, pageLayout, prompts, includeCover, config, storyId, referenceImage, sceneLedger }, false);
+    return this.invokeFunction('generate-images', { action: 'start', pageSize, pageLayout, prompts, includeCover, config, storyId, referenceImage, sceneLedger, title }, false);
   }
 
   async stepImageJob(jobId: string): Promise<ImageJobStep> {
@@ -76,7 +77,20 @@ class APIClient {
   }
 
   async imageJobStatus(jobId: string): Promise<{ jobStatus: 'running' | 'done'; items: ImageJobItem[] }> {
-    return this.invokeFunction('generate-images', { action: 'status', jobId });
+    const base = { action: 'status', jobId };
+    type Status = { jobStatus: 'running' | 'done'; items: ImageJobItem[]; summaryOnly?: boolean };
+    const result = await this.invokeFunction<Status>('generate-images', { ...base, summaryOnly: true });
+    // Older deployments return the image bytes in this first response.
+    if (!result.summaryOnly || result.jobStatus !== 'done') return result;
+    const items: ImageJobItem[] = [];
+    for (const item of result.items) {
+      if (item.status !== 'done') { items.push(item); continue; }
+      const full = await this.invokeFunction<Status>('generate-images', { ...base, itemKey: item.key });
+      const matched = full.items.find(candidate => candidate.key === item.key);
+      if (!matched?.url) throw new Error('A finished picture could not be downloaded. Resume the same job to try again.');
+      items.push(matched);
+    }
+    return { ...result, items };
   }
 
   // Re-run the image QA gate over existing images (no generation, no usage).

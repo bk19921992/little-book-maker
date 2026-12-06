@@ -1,3 +1,6 @@
+import { MAX_PICTURE_PAGES } from '../_shared/bookLength.ts'
+import { MAX_ATTEMPTS } from './jobs.ts'
+
 // OpenAI image client + request validation for the illustration pipeline.
 // This module has no Deno references so `node --test` can import it directly
 // (see openai.test.ts); index.ts wires it to Deno.env and the live fetch.
@@ -22,11 +25,17 @@ export const ALLOWED_IMAGE_SIZES = ['1024x1024', '1024x1536', '1536x1024']
 // makes exactly 1 image call (a reference edit when a character reference
 // exists, else a plain generation; a failed edit fails the attempt and never
 // falls back to plain generation), so the worst case for the largest
-// supported book - 20 pages + cover (21 images) x 3 attempts - is 63. The
+// picture book is 20 pages plus its cover, with three tries each. The
 // bound documents that existing maximum envelope rather than adding a new
 // restriction; it only stops retry loops or future changes from multiplying
 // paid calls past it.
-export const DEFAULT_MAX_IMAGE_CALLS_PER_JOB = 63
+export const DEFAULT_MAX_IMAGE_CALLS_PER_JOB = (MAX_PICTURE_PAGES + 1) * MAX_ATTEMPTS
+
+// Long chapter books fit under the same cost envelope at two tries per item.
+// A smaller configured ceiling still rejects an oversized job before spending.
+export function attemptsPerImage(imageCount: number): number {
+  return imageCount > MAX_PICTURE_PAGES + 1 ? 2 : MAX_ATTEMPTS
+}
 
 export type EnvGetter = (key: string) => string | undefined
 

@@ -264,3 +264,17 @@ test('without a style hook (gate off), no cover_style is written anywhere', asyn
   await drain(store, async () => ({ url: 'u', review: { pass: true, issues: [] } }))
   assert.equal(patches.some((p) => 'cover_style' in p), false, 'gate off: the column is never written')
 })
+
+test('a long chapter job limits every item to two attempts without stopping later pages', async () => {
+  const id = 'long-book';
+  const store = new MemoryStore();
+  store.create(id, Array.from({length: 24}, (_, i) => ({page: i + 1})), true);
+  const {worker, seen} = scriptedWorker({'page:1': ['reject', 'reject', 'pass']});
+  const maxAttempts = (count: number) => count > 21 ? 2 : 3;
+  await runStep(store, worker, id, 'u1', undefined, undefined, maxAttempts);
+  await runStep(store, worker, id, 'u1', undefined, undefined, maxAttempts);
+  await runStep(store, worker, id, 'u1', undefined, undefined, maxAttempts);
+  assert.deepEqual(seen.map(a => a.item.item_key), ['page:1', 'page:1', 'page:2']);
+  assert.equal(store.item(id, 'page:1').status, 'failed');
+  assert.equal(store.item(id, 'page:2').status, 'done');
+});

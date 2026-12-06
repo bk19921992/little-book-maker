@@ -67,6 +67,7 @@ export interface StoryConfig {
   characterPhotos?: Record<string, { id: string; storagePath: string }>;
 
   continuityReview?: SequenceReview;
+  illustrationRepair?: { jobId: string; fingerprint: string };
   scenePlanDraft?: {outline:StoryOutline;styleBible:StyleBible;format?:PlanFormatSuggestion|null;issues:string[]};
 
   // Generated
