@@ -1,19 +1,21 @@
+import { leadPronounPrompt, normaliseFavouriteToy } from "../_shared/storyPersonalDetails.ts"
 import { animalLead } from '../_shared/animalLead.ts'
 // One shared text identity contract and one complete draft per book. This
 // prevents independent page calls from choosing a different cast each time.
 // This is not a proper-name detector or a claim of semantic verification.
-type Config = { children?: unknown; characters?: unknown; personal?: { pets?: string; favouriteToy?: string } }
+type Config = { children?: unknown; characters?: unknown; personal?: { pets?: string; favouriteToy?: string; leadPronouns?: unknown } }
 export function canonicalCastContext(config: Config, ledger: unknown): string {
   const children = Array.isArray(config.children) ? config.children.filter((v): v is string => typeof v === 'string' && !!v.trim()) : []
   const characters = Array.isArray(config.characters) ? config.characters.filter((v): v is string => typeof v === 'string' && !!v.trim()) : []
   const lead = animalLead(config)
   return `WHOLE-BOOK CAST LOCK (applies to initial writing AND every revision):
 User-supplied child names: ${JSON.stringify(children)}.
-${children.length ? 'Preserve every supplied name exactly. Do not rename, merge or replace these children.' : lead ? `The protagonist is unnamed: the selected ${lead} is the lead. Refer to them as the ${lead} or with consistent pronouns. Do not add an unnamed human lead.` : 'The protagonist is unnamed. Refer to the protagonist as "the child" or with consistent pronouns. Do not invent a child name. Generic hero is a UI label, not a name.'}
+${children.length ? 'Preserve every supplied name exactly. Do not rename, merge or replace these children.' : lead ? `The protagonist is unnamed: the selected ${lead} is the lead. Refer to them as the ${lead} or with they/them pronouns. Do not add an unnamed human lead.` : 'The protagonist is unnamed. Refer to the protagonist as "the child" or with they/them pronouns. Do not invent a child name. Generic hero is a UI label, not a name.'}
+${leadPronounPrompt(config)}
 User-supplied other characters: ${JSON.stringify(characters)}.
 User-supplied pet description: ${JSON.stringify(config.personal?.pets || '')}.
-User-supplied toy description: ${JSON.stringify(config.personal?.favouriteToy || '')}.
-User-supplied names/descriptions take precedence over an inconsistent plan. Do not invent a proper name for any unnamed person, animal or toy. Use the SAME descriptive reference for each recurring unnamed companion/prop throughout the book (a blue teddy cannot become a pink bear or a bunny). If the plan contains a toy/pet not supplied by the user, it remains one consistent unnamed story character/prop, not a newly claimed personal detail. Do not invent a colour, species or appearance for a vaguely described toy/pet when the plan/user has not specified it; use the stable neutral description (for example, "the favourite toy") instead. Scene character/prop IDs refer to persistent identities, not fresh characters on each page.
+User-supplied toy description: ${JSON.stringify(normaliseFavouriteToy(config.personal?.favouriteToy))}.
+User-supplied names/descriptions take precedence over an inconsistent plan. Do not invent a proper name for any unnamed person, animal or toy. Use the SAME descriptive reference for each recurring unnamed companion/prop throughout the book (a blue teddy cannot become a pink bear or a bunny). Do not present a toy/pet as a personal favourite or pet unless supplied by the reader. A generic prop or fictional animal already present in the plan may remain if it genuinely serves the plot, without claiming it is the child’s favourite toy or pet. Do not invent a colour, species or appearance for a vaguely described toy/pet when the plan/user has not specified it; use a plain description of what the reader or plan actually specified instead. Scene character/prop IDs refer to persistent identities, not fresh characters on each page.
 Whole-book scene identity source: ${JSON.stringify(ledger ?? null)}.
 Never introduce a new identity while changing word count, rhyme or line breaks. These requirements override illustrative examples elsewhere in the prompt.`
 }
