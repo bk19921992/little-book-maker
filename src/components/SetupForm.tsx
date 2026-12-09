@@ -55,7 +55,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
 
   const removeChild = (index: number) => {
     const newChildren = config.children.filter((_, i) => i !== index);
-    onConfigChange({ children: newChildren });
+    onConfigChange({ children: newChildren, ...(index === 0 ? { personal: { ...config.personal, leadPronouns: undefined } } : {}) });
   };
 
   const addCharacter = () => {
@@ -159,6 +159,21 @@ export const SetupForm: React.FC<SetupFormProps> = ({
                 </Badge>
               ))}
             </div>
+            {config.children.length > 0 && (
+              <div className="space-y-2">
+                <Label htmlFor="lead-pronouns">Main character's pronouns (optional)</Label>
+                <Select value={config.personal.leadPronouns || 'they'} onValueChange={(value: 'they' | 'she' | 'he') =>
+                  onConfigChange({ personal: { ...config.personal, leadPronouns: value === 'they' ? undefined : value } })}>
+                  <SelectTrigger id="lead-pronouns"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="they">They / them</SelectItem>
+                    <SelectItem value="she">She / her</SelectItem>
+                    <SelectItem value="he">He / him</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">Applies only to the first child listed.</p>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -495,6 +510,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
                 <Label>Favourite Toy</Label>
                 <Input
                   placeholder="teddy bear"
+                  maxLength={80}
                   value={config.personal.favouriteToy || ''}
                   onChange={(e) => onConfigChange({
                     personal: { ...config.personal, favouriteToy: e.target.value }
