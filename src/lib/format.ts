@@ -99,3 +99,12 @@ export const coverFallbackNote = (hasPageArt: boolean): string =>
   hasPageArt
     ? 'the cover will use page art at export'
     : "the cover can reuse a page's art once a page has one";
+
+// A size default is an internal fallback, not a format choice in auto mode.
+// Resolve legacy saved guest plans too, without regenerating the plan.
+export function previewPageSize(config: StoryConfig): string {
+  if (config.formatMode !== 'auto') return config.pageSize;
+  if (config.scenePlanDraft) return `${resolveAutoFormat(config, config.scenePlanDraft.format).pageSize} (auto)`;
+  if (config.formatReason) return `${config.pageSize} (auto)`;
+  return 'Chosen when the story is planned';
+}
