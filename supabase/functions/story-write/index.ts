@@ -1,3 +1,4 @@
+import { favouriteToyPrompt } from "../_shared/storyPersonalDetails.ts"
 import { animalLead } from '../_shared/animalLead.ts'
 import { canonicalCastContext, generateBookDraft } from './bookDraft.ts';
 import { sceneGateVerdict, sceneLedgerIssues, sceneContext } from '../_shared/sceneLedger.ts';
@@ -87,7 +88,7 @@ ${castDetailLines(config).join('\n')}
 
 Personal Touches to Include Naturally:
 - Town: ${config.personal.town || 'their hometown'}
-- Favorite Toy: ${config.personal.favouriteToy || 'their favorite toy'}
+${favouriteToyPrompt(config.personal.favouriteToy)}
 - Favorite Color: ${config.personal.favouriteColour || 'their favorite color'}
 ${config.personal.pets ? `- Pets: ${config.personal.pets}` : ''}
 ${config.personal.dedication ? `- Special Note: ${config.personal.dedication}` : ''}
@@ -114,9 +115,9 @@ Good morning, Ivy!"` :
 config.readingLevel === 'Toddler 2–3' ? 
   `- Write ${range.min}-${range.max} words per page total\n- Use simple 2-5 word sentences\n- Repeat key phrases for comfort and learning\n- Focus on basic concepts (colors, animals, actions)\n- Use familiar, concrete words only\n- Be descriptive but simple\n- Example: "Big red ball. Ball is round. Ball bounces up and down. Up, up, up! Down, down, down! Fun ball!"` :
 config.readingLevel === 'Early 4–5' ?
-  `- Write ${range.min}-${range.max} words per page total\n- Use simple 3-6 word sentences\n- Include repetitive, rhythmic language that toddlers love\n- Focus on everyday experiences and emotions\n- Use descriptive but simple words\n- Create engaging, flowing text\n- Example: "The little boy ran fast. He ran to the big tree. The tree had pretty green leaves. So many leaves! He touched the soft grass. Green, soft grass!"` :
+  `- Write ${range.min}-${range.max} words per page total\n- Use simple 3-6 word sentences\n- Include repetitive, rhythmic language that toddlers love\n- Focus on everyday experiences and emotions\n- Use descriptive but simple words\n- Create engaging, flowing text\n- Example: "The child ran to the big tree. Green leaves rustled. They felt the soft grass."` :
 config.readingLevel === 'Primary 6–8' ?
-  `- Write ${range.min}-${range.max} words per page total\n- Use 4-8 word sentences with varied structure\n- Include basic adjectives and simple dialogue\n- Focus on clear story progression and character development\n- Use slightly more complex vocabulary but keep it accessible\n- Create engaging narratives with emotional connection\n- Example: "Sarah found a beautiful butterfly in the garden. It had bright orange wings with tiny black spots. She watched it dance from flower to flower."` :
+  `- Write ${range.min}-${range.max} words per page total\n- Use 4-8 word sentences with varied structure\n- Include basic adjectives and simple dialogue\n- Focus on clear story progression and character development\n- Use slightly more complex vocabulary but keep it accessible\n- Create engaging narratives with emotional connection\n- Example: "The child spotted a butterfly. Its orange wings had black spots. They watched it dance among the flowers."` :
   '- Adjust complexity to specified reading level\n- Keep vocabulary and sentence structure appropriate for the age group'}
 
 Important Instructions:
@@ -124,7 +125,7 @@ ${CRAFT_RULES}
 - Write ONLY the story text for this page, nothing else
 - STRICTLY follow the reading level requirements above
 - Use the specified narration style: ${config.narrationStyle}
-- ${config.children.length ? 'Include the supplied child names naturally, unchanged.' : 'The lead is unnamed. Use the species or role in the cast lock or consistent pronouns, never invent a name.'}
+- ${config.children.length ? 'Include the supplied child names naturally, unchanged.' : 'The lead is unnamed. Use the species or role in the cast lock or they/them, never invent a name.'}
 - ${speciesRule(config)}
 - Incorporate ALL personal details where appropriate and natural
 - Keep within the target word count and never exceed the hard limit (count your words before finishing)
