@@ -1,0 +1,83 @@
+import { useState, type ReactElement } from 'react';
+import { ArrowLeft, ArrowRight, RotateCcw, Type } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { chapterStartingAt } from '@/lib/chapters';
+import type { StoryOutline, StoryPage } from '@/types';
+
+interface StoryReaderProps {
+  title?: string;
+  pages: StoryPage[];
+  outline?: StoryOutline;
+  startPage?: number;
+  children: ReactElement;
+}
+
+// Read the current draft in place. Turning pages never edits or saves the book.
+export function StoryReader({ title, pages, outline, startPage = 1, children }: StoryReaderProps) {
+  const [index, setIndex] = useState(0);
+  const [large, setLarge] = useState(false);
+  if (!pages.length) return null;
+
+  const last = pages.length - 1;
+  const position = Math.min(index, last);
+  const page = pages[position];
+  const illustration = page.imageLocked ? undefined : page.imageUrl;
+  const chapter = chapterStartingAt(outline, page.page);
+  const turn = (next: number) => setIndex(Math.max(0, Math.min(next, last)));
+
+  return (
+    <Dialog onOpenChange={open => {
+      if (open) turn(pages.findIndex(p => p.page === startPage));
+    }}>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent
+        className="w-[96vw] max-w-4xl h-[min(90dvh,42rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl bg-[#faf7ef] p-0 text-[#293d32] sm:p-0"
+        onKeyDown={event => {
+          if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+          if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+          event.preventDefault();
+          turn(position + (event.key === 'ArrowRight' ? 1 : -1));
+        }}
+      >
+        <div className="flex min-w-0 items-center gap-2 border-b py-2 pl-4 pr-12 sm:pl-6">
+          <DialogTitle className="min-w-0 flex-1 truncate font-serif text-xl">{title || 'Your story'}</DialogTitle>
+          <DialogDescription className="sr-only">Use the previous and next buttons or the left and right arrow keys to turn pages.</DialogDescription>
+          <Button type="button" variant="ghost" className="h-11 px-3" aria-label="Larger text" aria-pressed={large}
+            onClick={() => setLarge(value => !value)}>
+            <Type aria-hidden="true" /><span className="hidden sm:inline">Larger text</span>
+          </Button>
+        </div>
+        <div aria-live="polite" aria-atomic="true" className="min-h-0 min-w-0">
+          {/* A fresh scroll container starts each page at the top, even with larger text. */}
+          <article key={page.page} tabIndex={0} className="h-full overflow-y-auto overscroll-contain px-5 py-6 focus-visible:outline-offset-[-3px] sm:px-9">
+            <div className={`grid min-h-full items-center gap-6 ${illustration ? 'md:grid-cols-2' : ''}`}>
+              {illustration && (
+                <img src={illustration} alt={`Illustration for page ${page.page}`} referrerPolicy="no-referrer"
+                  className="mx-auto max-h-[32dvh] rounded-xl object-contain md:max-h-[55dvh]" />
+              )}
+              <div className="mx-auto min-w-0 max-w-prose text-center [overflow-wrap:anywhere]">
+                <p className="mb-4 text-sm font-bold tracking-wide text-[#52704f]">Page {position + 1} of {pages.length}</p>
+                {chapter && <h3 className="mb-5 font-serif text-2xl font-semibold">Chapter {chapter.number} · {chapter.title}</h3>}
+                <p className={`whitespace-pre-line font-serif leading-relaxed ${large ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-3xl'}`}>
+                  {page.text}
+                </p>
+              </div>
+            </div>
+          </article>
+        </div>
+        <div className="border-t">
+          <div className="h-1 bg-[#e3e8d9]"><div className="h-full bg-[#52704f]" style={{ width: `${100 * (position + 1) / pages.length}%` }} /></div>
+          <div className="flex items-center justify-between gap-2 p-3 sm:px-6">
+            <Button type="button" className="h-11 px-3" variant="outline" disabled={!position} onClick={() => turn(position - 1)}>
+              <ArrowLeft aria-hidden="true" /> Previous
+            </Button>
+            <Button type="button" className="h-11 px-3" onClick={() => turn(position === last ? 0 : position + 1)}>
+              {position === last ? <>Read again <RotateCcw aria-hidden="true" /></> : <>Next page <ArrowRight aria-hidden="true" /></>}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

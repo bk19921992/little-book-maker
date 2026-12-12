@@ -1,4 +1,5 @@
 import { ScenePlanRepair } from './ScenePlanRepair';
+import { StoryReader } from './StoryReader';
 import { sceneLedgerIssues } from '../../supabase/functions/_shared/sceneLedger';
 import { pageTextChangeUpdates } from '../lib/backMatter';
 import React, { useRef, useState } from 'react';
@@ -221,8 +222,11 @@ export const PageEditor: React.FC<PageEditorProps> = ({
           Edit Your Story
         </h1>
         <p className="text-lg text-muted-foreground">
-          Fine-tune your story and make it perfect
+          Review the words and pictures before reading together.
         </p>
+        <StoryReader title={config.title} pages={pages} outline={config.outline} startPage={selectedPage}>
+          <Button type="button" variant="outline"><BookOpen aria-hidden="true" /> Read from page {selectedPage}</Button>
+        </StoryReader>
       </div>
 
       {(missingPages.length > 0 || missingCover || hasIllustrationRepair || illustrationMessage) && (

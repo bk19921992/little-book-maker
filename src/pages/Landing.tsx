@@ -32,7 +32,7 @@ export default function Landing() {
               </>
             ) : (
               <>
-                <div className="sprout-actions"><Link className="sprout-button" to="/app">Create your first book <ArrowRight aria-hidden="true" /></Link><a className="sprout-secondary" href="https://thechildrenslibrary.uk/samples/">Read complete sample books</a></div>
+                <div className="sprout-actions"><Link className="sprout-button" to="/app">Create your first book <ArrowRight aria-hidden="true" /></Link><Link className="sprout-secondary" to="/sample"><BookOpen size={18} aria-hidden="true" /> Try the story reader</Link></div>
                 <p className="sprout-note">No account needed to start. Your first generation and PDF are free; each additional book, PDF included, is £2.99. Printed orders are not available yet.</p>
               </>
             )}
