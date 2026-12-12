@@ -11,9 +11,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 // ids in OWNER_USER_IDS.
 //
 // Configuration: PEECHO_API_KEY (merchant key, already used by
-// create-print-order) and PEECHO_API_BASE (optional; defaults to the test
-// environment, https://test.www.peecho.com - the same catalogue data, never
-// chargeable). Self-contained (no _shared imports) so it can deploy from
+// create-print-order) and PEECHO_API_BASE (optional, defaults to the live
+// catalogue at https://www.peecho.com). Set https://test.www.peecho.com
+// for the test catalogue. Self-contained (no _shared imports) so it can deploy from
 // the dashboard editor as a single file; CORS mirrors _shared/cors.ts.
 
 const DEFAULT_BASE = 'https://www.peecho.com';

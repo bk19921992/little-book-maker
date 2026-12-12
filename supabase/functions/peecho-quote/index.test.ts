@@ -87,6 +87,17 @@ test('auth boundaries: 401 without bearer, 401 invalid user, 403 non-owner; no u
   }
 });
 
+test('the default catalogue is live, with an explicit test endpoint override', async () => {
+  for (const [env, host, environment] of [
+    [{}, 'www.peecho.com', 'live'],
+    [{ PEECHO_API_BASE: 'https://test.www.peecho.com/' }, 'test.www.peecho.com', 'test'],
+  ] as const) {
+    const r = await run({ env });
+    assert.equal(new URL(r.calls[0]).hostname, host);
+    assert.equal(JSON.parse(r.text).environment, environment);
+  }
+});
+
 test('list returns only whitelisted offering fields and never leaks the key', async () => {
   const shaped = {
     BO: {
@@ -100,7 +111,7 @@ test('list returns only whitelisted offering fields and never leaks the key', as
     },
     leak: SECRET,
   };
-  const r = await run({ body: { action: 'list' }, upstreamText: JSON.stringify(shaped) });
+  const r = await run({ env: { PEECHO_API_BASE: 'https://test.www.peecho.com' }, body: { action: 'list' }, upstreamText: JSON.stringify(shaped) });
   assert.equal(r.status, 200);
   assert.ok(!r.text.includes(SECRET), 'response must not contain the merchant key');
   assert.ok(!r.text.includes('[redacted]'.slice(1, 9)) || r.text.includes('[redacted]'));
@@ -128,7 +139,7 @@ test('quote posts the documented body and returns only whitelisted price fields'
     }],
     quoteSummary: { numberOfItems: 1, totalWholesalePrice: 1240, totalPrice: 1240, secretTotal: SECRET },
   };
-  const r = await run({ body: { action: 'quote', offeringId: 271408, numberOfPages: 24 }, upstreamText: JSON.stringify(shaped) });
+  const r = await run({ env: { PEECHO_API_BASE: 'https://test.www.peecho.com' }, body: { action: 'quote', offeringId: 271408, numberOfPages: 24 }, upstreamText: JSON.stringify(shaped) });
   assert.equal(r.status, 200);
   assert.ok(!r.text.includes(SECRET), 'response must not contain the merchant key');
   const parsed = JSON.parse(r.text);
@@ -153,7 +164,7 @@ test('upstream failures reduce to a status code; error bodies (which can echo th
   ] as const) {
     const r = await run({ body, upstreamStatus: 500, upstreamText: `Merchant by merchantApiKey ${SECRET} not found` });
     assert.equal(r.status, 503);
-    assert.deepEqual(JSON.parse(r.text), { ok: false, error: err });
+    assert.deepEqual(JSON.parse(r.text), { ok: false, error: err, upstreamStatus: 500 });
     assert.ok(!r.text.includes(SECRET));
   }
 });

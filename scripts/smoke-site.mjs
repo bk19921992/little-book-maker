@@ -34,7 +34,9 @@ async function get(path) {
     if (chunk.endsWith('.js')) bundles.push(await res.text());
   }
   const js = bundles.join('\n');
-  ok(js.includes('Each additional book and PDF costs'), 'pricing copy describes live paid checkout (first book free)');
+  ok(js.includes('Your first generation and PDF are free') && js.includes('Each additional book, PDF included, costs £2.99'),
+    'pricing copy describes the free first book and subsequent price');
+  ok(js.includes('Try the story reader'), 'home offers the public reader');
   ok(!js.includes('When paid checkout opens'), 'no stale "checkout opens" copy in any chunk');
   ok(!js.includes('A5 colour paperback'), 'no stale A5 paperback promise in any chunk');
   ok(js.includes('210 x 210 mm hardcover'), 'print copy describes the 210mm hardcover');
