@@ -23,4 +23,11 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": "off",
     },
   },
+  {
+    // Tests, Playwright checks and their stubs use loose fixtures on purpose.
+    files: ["**/*.test.ts", "verify/**/*.{ts,tsx}", "oldclient-verification/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
 );

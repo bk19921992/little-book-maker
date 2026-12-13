@@ -194,7 +194,7 @@ test('component acquisition is before first await and current-token checks guard
   const end = source.indexOf('const handleExportSuccess', start);
   const flow = source.slice(start, end);
   assert.ok(flow.indexOf('lock.begin()') < flow.indexOf('await continuityReadiness'));
-  assert.match(flow, /const operation = lock\.begin\(\);\n    if \(!operation\) return;/);
+  assert.match(flow, /const operation = lock\.begin\(\);\n {4}if \(!operation\) return;/);
   assert.ok((flow.match(/if \(!current\(\)\) return;/g) || []).length >= 3);
   assert.match(flow, /finally \{\s*lock\.finish\(operation\);\s*setIsExportBusy\(lock\.isBusy\(\)\);\s*\}/);
   assert.match(flow, /setIsExportBusy\(true\);/);

@@ -86,7 +86,7 @@ test('scene-less saved book: readable, blocked pictures explained, export gate n
   // Regenerating a picture on an older scene-less book explains the hold and
   // changes nothing.
   await page.getByRole('button', { name: 'Regenerate' }).click();
-  await expect(page.getByText('continuity update before generating more pictures')).toBeVisible();
+  await expect(page.getByText('Review the scene plan before generating more pictures.', { exact: false })).toBeVisible();
   expect((await page.evaluate(() => (window as any).__calls ?? []))).toEqual([]);
 
   // The raw internal repair tool stays gated off for customers.
@@ -130,7 +130,7 @@ test('scene-valid saved book: regenerate, continuity review, free export', async
 
   // Regenerate page 1 works through the one-item job.
   await page.getByRole('button', { name: 'Regenerate' }).click();
-  await expect(page.getByText('Illustration updated for page 1')).toBeVisible();
+  await expect(page.getByText('The illustration job finished. Review the pictures before exporting.')).toBeVisible();
 
   // Whole-book continuity review: cover + both pages, all six dimensions.
   const review = page.locator('section[aria-label="Whole-book continuity review"]');
@@ -153,11 +153,11 @@ test('scene-valid saved book: regenerate, continuity review, free export', async
   await exportButton.click();
   await expect(page.getByRole('heading', { name: 'Export Your Story' })).toBeVisible();
   await page.getByRole('button', { name: 'Generate PDFs' }).click();
-  await expect(page.getByText('Your first PDF is free.')).toBeVisible();
+  await expect(page.getByText('Your first book is free.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByText('PDFs generated. Download your book below.')).toBeVisible({ timeout: 15000 });
   // Let the checkout dialog finish closing before judging pixels.
-  await expect(page.getByText('Your first PDF is free.')).toHaveCount(0);
+  await expect(page.getByText('Your first book is free.', { exact: false })).toHaveCount(0);
   await page.screenshot({ path: 'verify/e2e/out/05-export-success.png' });
 });
 
@@ -255,7 +255,7 @@ test('guided continuity repair unblocks pictures on a scene-less book, originals
   await page.getByRole('button', { name: 'Review page 2' }).click().catch(() => {});
   await page.getByRole('button', { name: /Page 2/ }).first().click();
   await page.getByRole('button', { name: 'Regenerate' }).click();
-  await expect(page.getByText('Illustration updated for page 2')).toBeVisible();
+  await expect(page.getByText('The illustration job finished. Review the pictures before exporting.')).toBeVisible();
   expect((await page.evaluate(() => (window as any).__calls ?? [])).length).toBeGreaterThan(0);
 });
 
@@ -423,5 +423,5 @@ test('guided repair: slug-collision names refused; saved ledger survives reload'
   await expect(page.getByLabel('Guided continuity repair')).toHaveCount(0);
   await expect(page.getByText('Scene plan structure checked.')).toBeVisible();
   await page.getByRole('button', { name: 'Regenerate' }).first().click();
-  await expect(page.getByText('Illustration updated for page 1')).toBeVisible();
+  await expect(page.getByText('The illustration job finished. Review the pictures before exporting.')).toBeVisible();
 });
