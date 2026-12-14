@@ -31,3 +31,7 @@ supabase/tests/**/.tokens.json
 
 # Supabase CLI local state
 supabase/.temp/
+
+# Playwright regression-check output
+test-results/
+verify/e2e/out/

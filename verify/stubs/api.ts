@@ -20,7 +20,14 @@ export const api = {
       ? [{ page: 1, text: VALID }, { page: 2, text: 'Pip naps.' }] // no server flags: the client gate must catch page 2
       : [{ page: 1, text: VALID }, { page: 2, text: VALID }],
   }),
-  startImageJob: async () => { (w().__calls ??= []).push('startImageJob'); return { jobId: 'job-1' }; },
+  // The client only trusts a job whose id echoes the saved start key
+  // (idempotent starts, 6 Dec), so the stub returns the key it was given.
+  startImageJob: async (...args: unknown[]) => {
+    (w().__calls ??= []).push('startImageJob');
+    const startKey = args[9];
+    return { jobId: typeof startKey === 'string' ? startKey : 'job-1', items: [] };
+  },
+  cancelImageJob: async () => { (w().__calls ??= []).push('cancelImageJob'); },
   stepImageJob: async () => {
     const steps = w().__steps ?? [];
     return steps.length ? steps.shift() : { jobStatus: 'done', outcome: 'finished' };

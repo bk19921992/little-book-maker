@@ -22,23 +22,35 @@ export const supabase = {
       remove: async () => ({ error: null }),
     }),
   },
-  from: () => ({
-    select: () => ({
-      order: async () => ({ data: w().__bookRows ?? [], error: null }),
-      eq: (field: string, value: unknown) => ({
+  from: (table: string) => ({
+    select: () => {
+      // Chainable filters: books read from window.__bookRows, entitlements
+      // (owned-export check) from window.__entitlements, default none.
+      const rows = (): any[] => (table === 'entitlements' ? w().__entitlements : w().__bookRows) ?? [];
+      const filters: [string, unknown][] = [];
+      const matching = () => rows().filter((r) => filters.every(([f, v]) => r[f] === v));
+      const query = {
+        order: async () => ({ data: rows(), error: null }),
+        eq: (field: string, value: unknown) => { filters.push([field, value]); return query; },
+        limit: async (n: number) => ({ data: matching().slice(0, n), error: null }),
         single: async () => {
-          const row = (w().__bookRows ?? []).find((r: any) => r[field] === value);
+          const row = matching()[0];
           return row ? { data: row, error: null } : { data: null, error: new Error('stub: row not found') };
         },
-      }),
-    }),
+      };
+      return query;
+    },
     upsert: async (row: unknown) => { (w().__writes ??= []).push(row); return { error: null }; },
     delete: () => ({ eq: async () => ({ error: null }) }),
   }),
   auth: { getUser: async () => ({ data: { user: { id: 'verify-user' } } }) },
   functions: {
-    invoke: async (name: string) => name === 'billing-intent'
-      ? { data: { clientSecret: null, amount: 0, currency: 'gbp', free: true }, error: null }
-      : { data: { success: true, approved: true, free: true }, error: null },
+    invoke: async (name: string) => {
+      // The durable billing-checkout endpoint answers the first book as a
+      // free claim the account now owns.
+      if (name === 'billing-checkout') return { data: { state: 'owned', free: true }, error: null };
+      if (name === 'billing-intent') return { data: { clientSecret: null, amount: 0, currency: 'gbp', free: true }, error: null };
+      return { data: { success: true, approved: true, free: true }, error: null };
+    },
   },
 };
