@@ -128,6 +128,9 @@ test('scene-valid saved book: regenerate, continuity review, free export', async
   const exportButton = page.getByRole('button', { name: 'Export Story' });
   await expect(exportButton).toBeDisabled();
 
+  await page.getByLabel('Book title', { exact: true }).fill('Alex and Pip');
+  await expect.poll(async () => page.evaluate(() => (window as any).__writes?.at(-1)?.title)).toBe('Alex and Pip');
+
   // Regenerate page 1 works through the one-item job.
   await page.getByRole('button', { name: 'Regenerate' }).click();
   await expect(page.getByText('The illustration job finished. Review the pictures before exporting.')).toBeVisible();
@@ -156,6 +159,9 @@ test('scene-valid saved book: regenerate, continuity review, free export', async
   await expect(page.getByText('Your first book is free.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByText('PDFs generated. Download your book below.')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('button', { name: 'Download Print PDF' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /order print/i })).toHaveCount(0);
+  await expect(page.getByText('Alex and Pip', { exact: true })).toBeVisible();
   // Let the checkout dialog finish closing before judging pixels.
   await expect(page.getByText('Your first book is free.', { exact: false })).toHaveCount(0);
   await page.screenshot({ path: 'verify/e2e/out/05-export-success.png' });

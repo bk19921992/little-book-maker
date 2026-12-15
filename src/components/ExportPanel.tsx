@@ -105,10 +105,11 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
       onConfigChange({
         exports: {
           webPdfUrl: response.webPdfUrl,
-          printPdfUrl: response.printPdfUrl,
+          printPdfUrl: response.printPdfUrl ?? undefined,
+          printBlockers: response.printBlockers,
         },
       });
-      toast.success('PDFs generated successfully!');
+      toast.success(response.printPdfUrl ? 'PDFs generated successfully!' : 'Web PDF generated successfully!');
     } catch (error) {
       if (current()) {
         const message = exportErrorMessage(error);
@@ -335,13 +336,13 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
         <CardContent className="space-y-6">
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <Badge variant="secondary">Includes web PDF & print-layout PDF</Badge>
+              <Badge variant="secondary">Web PDF and optional print-layout PDF</Badge>
               <Badge variant="outline" className="text-story-nature border-story-nature">
                 Owned books can be exported again
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground">
-              Generate a PDF for reading on screen and a trim-size print-layout PDF with safe margins and uncropped artwork. Printed orders are not available yet.
+              Generate a PDF for reading on screen. When a trim-size print-layout PDF is available and passes the print checks, you can download it separately.
             </p>
           </div>
 
@@ -358,12 +359,28 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
             <Alert>
               <CheckCircle className="h-4 w-4" />
               <AlertDescription>
-                PDFs generated. Download your book below.
+                {config.exports.printPdfUrl ? 'PDFs generated. Download your book below.' : 'Web PDF ready. Do not use the web PDF for printing.'}
               </AlertDescription>
             </Alert>
           )}
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          {config.exports?.webPdfUrl && !config.exports.printPdfUrl && (
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                {config.exports.printBlockers?.length ? (
+                  <details>
+                    <summary>Print-layout PDF did not pass the print checks</summary>
+                    <ul className="mt-2 list-disc pl-5">
+                      {config.exports.printBlockers.map(({ where, check }, i) => <li key={i}>{where}: {check}</li>)}
+                    </ul>
+                  </details>
+                ) : 'A print-layout PDF is not available for this export.'}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3 justify-between">
             <Button variant="outline" onClick={onBack} disabled={isExportBusy} className="w-full sm:w-auto">
               Back to Editor
             </Button>
@@ -381,6 +398,14 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                 <Download className="w-4 h-4 mr-2" />
                 Download Web PDF
               </Button>
+              {config.exports?.printPdfUrl && (
+                <Button variant="outline" onClick={() => {
+                  if (config.exports?.printPdfUrl) downloadFile(config.exports.printPdfUrl, `${storyTitle}-print.pdf`);
+                }}>
+                  <Download className="w-4 h-4 mr-2" />
+                  Download Print PDF
+                </Button>
+              )}
               <Button
                 onClick={handleExportClick}
                 disabled={isExportBusy}

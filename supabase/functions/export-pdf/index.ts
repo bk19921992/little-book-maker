@@ -333,7 +333,7 @@ function dpiBleedCheck(where: string, dpi: number): { where: string; severity: '
   return { where, severity: 'fail', check: `illustration only ${dpi} dpi at full-page bleed; it will look pixelated` };
 }
 
-export async function createPDF(config: StoryConfigInput, pages: StoryPage[], includeBleed: boolean, coverImage?: string, backCoverImage?: string, titleImageUrl?: string, dedicationImageUrl?: string, mergeTitleDedication?: boolean): Promise<{ bytes: Uint8Array; qa: QaEntry[] }> {
+export async function createPDF(config: StoryConfigInput, pages: StoryPage[], includeBleed: boolean, coverImage?: string, backCoverImage?: string, titleImageUrl?: string, dedicationImageUrl?: string, mergeTitleDedication?: boolean): Promise<{ bytes: Uint8Array; qa: QaEntry[]; pageCount: number }> {
   const pdfDoc = await PDFDocument.create();
   // Print PDFs carry the profile marker the order path requires; web PDFs
   // stay unmarked so a web export can never be ordered.
@@ -435,8 +435,7 @@ export async function createPDF(config: StoryConfigInput, pages: StoryPage[], in
   markPrintBoxes(coverPage);
   coverPage.drawRectangle({ x: 0, y: 0, width: pageWidth, height: pageHeight, color: includeBleed ? paletteBg : PAPER });
 
-  // The explicit title field is untrusted input (no client path exists for
-  // it): sanitise before typesetting and say so when sanitising changed it.
+  // Sanitise the explicit title whether it comes from generation or the editor.
   const rawTitle = typeof config.title === 'string' ? config.title : '';
   const sanitised = sanitiseCoverTitle(rawTitle);
   if (rawTitle.trim() && sanitised.changed) {
@@ -445,7 +444,8 @@ export async function createPDF(config: StoryConfigInput, pages: StoryPage[], in
   const coverChildName = ((config.children ?? []).map((n) => (n || '').trim()).filter(Boolean)[0])
     || (typeof config.personal?.childName === 'string' ? config.personal.childName.trim() : '')
     || (typeof config.personal?.name === 'string' ? config.personal.name.trim() : '');
-  const titleText = normaliseTypography(coverTitle(config));
+  const titleText = normaliseTypography(coverTitle({ ...config, title: sanitised.text }));
+  pdfDoc.setTitle(titleText);
   const subtitleText = normaliseTypography(coverSubtitle(config.storyType));
   const dedicationText = config.personal?.dedication ? normaliseTypography(config.personal.dedication) : '';
   // The byline rides the print cover (under the art), the title page and
@@ -1102,19 +1102,45 @@ export async function createPDF(config: StoryConfigInput, pages: StoryPage[], in
 
     if (includeBleed) {
       // ---- Print story page (v9, 23 Nov 2026 owner review) ----
-      // Full-page artwork on every page: no blank or text-only plates.
-      // The verse sits on a cream panel inside the safe margins (15mm,
-      // 20mm on the binding side), 18pt on 24pt leading, cap 5 lines.
+      // A legacy split layout already promises picture above words. If no
+      // clear area in the picture was declared, keep that separation and
+      // contain the full picture above the panel rather than guessing a zone.
+      // Overlay books still require a declared clear area.
       const rawText = page.text || '';
+      const separateArt = config.pageLayout === 'split' && missingTextZone(rawText, page.textZone, true);
+      const printFontSize = Math.max(13, Math.round(18 * sizeScale));
+      const printLeading = Math.max(17, Math.round(24 * sizeScale));
+      const pageNum = pdfDoc.getPageCount();
+      const bindingLeft = pageNum % 2 === 1;
+      const insetL = bindingLeft ? GUTTER_PT : SAFE_MARGIN_PT;
+      const insetR = bindingLeft ? SAFE_MARGIN_PT : GUTTER_PT;
+      const safeW = pageWidth - insetL - insetR;
+      const printLines = rawText.trim() ? typesetVerse(rawText, fonts.text, printFontSize, safeW - cv(16)) : [];
+      if (printLines.length > 5) {
+        qa.push({ where: `page ${page.page}`, severity: 'fail', check: `page typesets to ${printLines.length} lines at ${printFontSize}pt (cap 5); shorten the copy upstream` });
+      }
+      const shownLines = printLines.slice(0, 5);
+      const padV = cv(7);
+      const padH = cv(8);
+      const panelH = shownLines.length * printLeading + 2 * padV - (printLeading - printFontSize);
       let imagePlaced = false;
       if (!page.imageLocked && page.imageUrl) {
         const imageData = await fetchImageBytes(page.imageUrl);
         if (imageData) {
           try {
             const embeddedImage = await embedAny(pdfDoc, imageData);
-            drawCoverBleed(storyPage, embeddedImage, pageWidth, pageHeight);
+            if (separateArt) {
+              const bottom = SAFE_MARGIN_PT + panelH + cvY(6);
+              const artH = pageHeight - SAFE_MARGIN_PT - bottom;
+              if (artH <= 0) throw new Error('Not enough space for a separate print picture and text panel');
+              const art = containFit({ width: safeW, height: artH }, embeddedImage);
+              storyPage.drawImage(embeddedImage, { x: insetL + art.x, y: bottom + art.y, width: art.width, height: art.height });
+              qa.push(dpiCheck(`page ${page.page}`, effectiveDpi(embeddedImage, art)));
+            } else {
+              drawCoverBleed(storyPage, embeddedImage, pageWidth, pageHeight);
+              qa.push(dpiBleedCheck(`page ${page.page}`, effectiveDpi(embeddedImage, { width: pageWidth, height: pageHeight })));
+            }
             imagePlaced = true;
-            qa.push(dpiBleedCheck(`page ${page.page}`, effectiveDpi(embeddedImage, { width: pageWidth, height: pageHeight })));
           } catch (imageError) {
             console.error('Failed to embed image in PDF:', imageError);
           }
@@ -1124,7 +1150,7 @@ export async function createPDF(config: StoryConfigInput, pages: StoryPage[], in
         where: `page ${page.page}`,
         severity: imagePlaced ? 'pass' : page.imageLocked ? 'pass' : 'fail',
         check: imagePlaced
-          ? 'full-page illustration, edge to edge (no blank plates)'
+          ? (separateArt ? 'uncropped illustration above a separate text panel' : 'full-page illustration, edge to edge (no blank plates)')
           : page.imageLocked
             ? 'illustration intentionally omitted'
             : 'illustration MISSING',
@@ -1135,29 +1161,14 @@ export async function createPDF(config: StoryConfigInput, pages: StoryPage[], in
         storyPage.drawText(placeholderText, { x: (pageWidth - phTextWidth) / 2, y: pageHeight / 2, size: 12, font: fonts.text, color: rgb(0.6, 0.6, 0.6) });
       }
 
-      const printFontSize = Math.max(13, Math.round(18 * sizeScale));
-      const printLeading = Math.max(17, Math.round(24 * sizeScale));
-      const pageNum = pdfDoc.getPageCount(); // 1-based number of this page
-      const bindingLeft = pageNum % 2 === 1; // odd pages are right-hand; binding on the left
-      const insetL = bindingLeft ? GUTTER_PT : SAFE_MARGIN_PT;
-      const insetR = bindingLeft ? SAFE_MARGIN_PT : GUTTER_PT;
-      const safeW = pageWidth - insetL - insetR;
-      const printLines = rawText.trim() ? typesetVerse(rawText, fonts.text, printFontSize, safeW - cv(16)) : [];
-      if (printLines.length > 5) {
-        qa.push({ where: `page ${page.page}`, severity: 'fail', check: `page typesets to ${printLines.length} lines at ${printFontSize}pt (cap 5); shorten the copy upstream` });
-      }
-      const shownLines = printLines.slice(0, 5);
       if (shownLines.length) {
-        const padV = cv(7);
-        const padH = cv(8);
         const maxLineW = Math.max(...shownLines.map((l) => fonts.text.widthOfTextAtSize(l.text, printFontSize)));
         const panelW = Math.min(maxLineW + 2 * padH, safeW);
-        const panelH = shownLines.length * printLeading + 2 * padV - (printLeading - printFontSize);
         // The panel sits ONLY in the page's declared text zone. A missing
         // zone on an illustrated page fails the QA gate (export refuses) -
         // the old silent bottom default is how a verse panel nearly shipped
         // over a face (D4-8).
-        if (missingTextZone(rawText, page.textZone, imagePlaced)) {
+        if (!separateArt && missingTextZone(rawText, page.textZone, imagePlaced)) {
           qa.push({ where: `page ${page.page}`, severity: 'fail', check: 'no declared text zone: generation must name where the verse sits so the panel can never cover a face or key subject' });
         }
         const zone = typeof page.textZone === 'string' && page.textZone.trim() ? page.textZone : 'bottom';
@@ -1175,7 +1186,7 @@ export async function createPDF(config: StoryConfigInput, pages: StoryPage[], in
             color: INK,
           });
         });
-        qa.push({ where: `page ${page.page}`, severity: 'pass', check: `verse on a cream panel in the declared text zone (${zone}) over the art: ${shownLines.length} line(s) at ${printFontSize}pt on ${printLeading}pt leading, inside 15mm/20mm-gutter margins` });
+        qa.push({ where: `page ${page.page}`, severity: 'pass', check: `verse on a cream panel ${separateArt ? 'below the art without overlap' : `in the declared text zone (${zone}) over the art`}: ${shownLines.length} line(s) at ${printFontSize}pt on ${printLeading}pt leading, inside 15mm/20mm-gutter margins` });
       }
       continue;
     }
@@ -1570,7 +1581,7 @@ export async function createPDF(config: StoryConfigInput, pages: StoryPage[], in
     // reviewer lenses run as mechanical checks on every print export.
     const finalTotal = pdfDoc.getPageCount() + 1;
     qa.push({ where: 'panel: pre-press', severity: finalTotal % 4 === 0 && finalTotal >= MIN_PRINT_PAGES ? 'pass' : 'fail', check: `${finalTotal} pages incl. back cover (multiple of 4, >=${MIN_PRINT_PAGES}); trim-size pages, printer adds 3mm bleed; 15mm safe margin, 20mm gutter on the binding side` });
-    qa.push({ where: 'panel: art direction', severity: 'pass', check: 'every page carries full-page artwork; no blank, text-only or filler pages' });
+    qa.push({ where: 'panel: art direction', severity: 'pass', check: 'story art uses its declared text zone or a separate image and text layout; padding is designed activity content' });
     const longLinePages = [...new Set(pages.flatMap((pp) => (pp.text || '').split('\n').some((l) => l.length > 34) ? [`p${pp.page}`] : []))];
     qa.push({ where: 'panel: read-aloud', severity: longLinePages.length ? 'warn' : 'pass', check: longLinePages.length ? `over-long lines on ${longLinePages.join(', ')}` : 'every line within the 34-character read-aloud contract' });
     qa.push({ where: 'panel: continuity', severity: (config as { continuityReview?: unknown }).continuityReview ? 'pass' : 'warn', check: (config as { continuityReview?: unknown }).continuityReview ? 'whole-book continuity review attached and fingerprint-verified' : 'no continuity review attached' });
@@ -1884,10 +1895,14 @@ serve(async (req) => {
     }
 
     let print: Awaited<ReturnType<typeof createPDF>> | null = null;
-    if (Deno.env.get('PRINT_ENABLED') === 'true' && includeBleed === true) {
+    let printBlockers: { where: string; check: string }[] = [];
+    // Download-only proofing must not turn on checkout or provider orders.
+    // An install already offering print orders keeps its existing behaviour.
+    const renderPrint = Deno.env.get('PRINT_PDF_ENABLED') === 'true' || Deno.env.get('PRINT_ENABLED') === 'true';
+    if (renderPrint && includeBleed === true) {
       try {
         const candidate = await createPDF(config, pages, true, coverImage, backCoverImage, titleImageUrl, dedicationImageUrl, mergeTitleDedication);
-        const printBlockers = exportBlockers(candidate.qa);
+        printBlockers = exportBlockers(candidate.qa).map(({ where, check }) => ({ where, check }));
         if (!printBlockers.length) print = candidate;
         else console.warn('Print PDF withheld by QA:', JSON.stringify(printBlockers));
       } catch (printError) {
@@ -1939,6 +1954,7 @@ serve(async (req) => {
         printFilename: print ? `${config.children?.join('-') || 'story'}-print.pdf` : null,
         pageCount: web.pageCount,
         printPageCount: print?.pageCount ?? null,
+        printBlockers,
         dimensions: (PAGE_SIZES as Record<string, unknown>)[config.pageSize] || PAGE_SIZES['A5 portrait'],
         qa,
       }),
