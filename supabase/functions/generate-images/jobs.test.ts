@@ -295,3 +295,19 @@ test('a cancelled job never starts another image, including cancellation during 
   assert.equal(await runStep(store, worker, 'j1', 'u1'), null);
   assert.equal(seen.length, 0);
 });
+
+
+test('a seven-picture pilot job completes with no retry after an illustration fails review', async () => {
+  const store = new MemoryStore()
+  const pages = Array.from({ length: 6 }, (_, i) => ({ page: i + 1 }))
+  store.create('trial', pages, true)
+  const { worker, seen } = scriptedWorker({ 'page:2': ['reject', 'pass'] })
+  for (let i = 0; i < 10; i++) {
+    const result = await runStep(store, worker, 'trial', 'u1', undefined, undefined, () => 1)
+    if (result?.jobStatus === 'done') break
+  }
+  assert.equal(seen.length, 7)
+  assert.equal(store.item('trial', 'page:2').status, 'failed')
+  assert.equal(seen.filter(s => s.item.item_key === 'page:2').length, 1)
+  assert.equal(store.item('trial', 'cover').status, 'done')
+});
