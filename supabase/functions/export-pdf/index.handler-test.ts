@@ -13,6 +13,7 @@ import {
   assertEquals,
   assertStringIncludes,
 } from "https://deno.land/std@0.168.0/testing/asserts.ts";
+import { PDFDocument } from "https://esm.sh/pdf-lib@1.17.1";
 import {
   bookFingerprint,
   CONTINUITY_DIMENSIONS,
@@ -22,9 +23,9 @@ const SUPA = "http://supabase.test";
 Deno.env.set("SUPABASE_URL", SUPA);
 Deno.env.set("SUPABASE_ANON_KEY", "anon-test-key");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-test-key");
-// These tests exercise the press plate as well as the web PDF; production
-// only renders the plate while print ordering is live.
-Deno.env.set("PRINT_ENABLED", "true");
+// Test the press plate in download-only mode, with print ordering disabled.
+Deno.env.delete("PRINT_ENABLED");
+Deno.env.set("PRINT_PDF_ENABLED", "true");
 
 // 300x200 JPEG (3:2, like landscape story art), embedded for portability.
 const FIXTURE_JPEG_B64 =
@@ -800,13 +801,47 @@ Deno.test({
   sanitizeResources: false,
   async fn() {
     reset();
-    const res = await postReviewed({ config: CONFIG, pages: [{page: 1, text: "Fern met Badger by the oak.", imageUrl: "https://images.test/art-1024.jpg"}], storyId: "web-without-press-text-zone", includeBleed: true });
+    const res = await postReviewed({ config: { ...CONFIG, pageLayout: "overlay" }, pages: [{page: 1, text: "Fern met Badger by the oak.", imageUrl: "https://images.test/art-1024.jpg"}], storyId: "web-without-press-text-zone", includeBleed: true });
     assertEquals(res.status, 200);
     const body = await res.json();
     assertEquals(body.success, true);
     assertStringIncludes(body.webPdfUrl, "data:application/pdf;base64,");
     assertEquals(body.printPdfUrl, null);
     assertEquals(body.printPageCount, null);
+    assert(body.printBlockers.some((item: { where: string; check: string }) => item.where === "page 1" && item.check.includes("no declared text zone")));
     assert(!writeAttempts.some(path => path.includes("print.pdf")), "must never store an unsafe press plate");
+  },
+});
+
+Deno.test({
+  name: "download-only print plate: corrected title and a padded square book even while ordering is off",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    reset();
+    const pages = Array.from({ length: 20 }, (_, i) => ({
+      page: i + 1,
+      text: "Alex reads with Pip.",
+      imageUrl: "https://images.test/art-1024.jpg",
+    }));
+    const res = await postReviewed({
+      config: { ...CONFIG, pageSize: "210×210 mm square", children: ["Alex"], title: "Alex and Pip" },
+      pages, storyId: "print-download-20-page-book", includeBleed: true,
+    });
+    assertEquals(res.status, 200);
+    const body = await res.json();
+    assertEquals(body.printBlockers, []);
+    assertEquals(body.qa.filter((q: { check: string }) => q.check.includes("below the art without overlap")).length, 20);
+    assertStringIncludes(body.printPdfUrl, "data:application/pdf;base64,");
+    const bytes = Uint8Array.from(atob(body.printPdfUrl.split(",")[1]), ch => ch.charCodeAt(0));
+    const pdf = await PDFDocument.load(bytes);
+    assertEquals(pdf.getTitle(), "Alex and Pip");
+    assertStringIncludes(pdf.getKeywords() ?? "", "story-sprout-print-profile:8");
+    assertEquals(pdf.getPageCount(), 28);
+    assertEquals(pdf.getPageCount(), body.printPageCount);
+    assertEquals(pdf.getPageCount() % 4, 0);
+    // When doing a visual inspection, save these exact handler bytes.
+    const proofPath = Deno.env.get("MAKE_TEST_PROOF_PATH");
+    if (proofPath) await Deno.writeFile(proofPath, bytes);
   },
 });
