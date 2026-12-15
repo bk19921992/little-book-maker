@@ -1,6 +1,7 @@
 import { JOB_ID, readImageJobStatus } from './jobStatus.ts'
 import { MAX_CHAPTER_PAGES } from '../_shared/bookLength.ts'
-import { imageSceneIssues, pageCast, sceneContext, sceneGateVerdict, type SceneLedger } from '../_shared/sceneLedger.ts';
+import { NEXT_IMAGE_MODEL, TRIAL_ATTEMPTS_PER_IMAGE, TRIAL_IMAGE_CALLS, useNextModels } from '../_shared/modelTrial.ts';
+import { imageSceneIssues, pageCast, sceneContext, sceneGateVerdict, sceneWardrobe, type SceneLedger } from '../_shared/sceneLedger.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { AuthError, requireUser, serviceClient, unauthorisedResponse } from "../_shared/auth.ts"
 import { getCorsHeaders } from "../_shared/cors.ts"
@@ -101,13 +102,13 @@ async function anatomyImage(openaiKey: string, reviewModel: string, imageDataUrl
 // The full gate for one candidate image: general quality review, then the
 // dedicated anatomy pass when the general review accepts. Rejections merge
 // into one issues list that feeds the next attempt's prompt; an outage in
-// BOTH passes marks the image unreviewed (never silently passed).
+// EITHER pass marks the image unreviewed (never silently passed).
 async function reviewCandidate(openaiKey: string, reviewModel: string, imageDataUrl: string, ctx: ReviewContext): Promise<ImageReview> {
   const general = await reviewImage(openaiKey, reviewModel, imageDataUrl, ctx)
   if (!general.pass) return general
   const anatomy = await anatomyImage(openaiKey, reviewModel, imageDataUrl, ctx.label)
   if (!anatomy.pass) return anatomy
-  return { pass: true, issues: [], ...(general.skipped && anatomy.skipped ? { skipped: true } : {}) }
+  return { pass: true, issues: [], ...(general.skipped || anatomy.skipped ? { skipped: true } : {}) }
 }
 
 // Cover art direction: once the cover illustration has PASSED the vision
@@ -164,6 +165,7 @@ async function directCoverStyle(openaiKey: string, reviewModel: string, coverIma
 
 // What a job stores once for all its items.
 type JobRequest = {
+  illustrationModel?: string
   pageSize: string
   pageLayout: string
   size: string
@@ -201,9 +203,9 @@ function jobWorker(openaiKey: string): AttemptWorker<JobRequest, ImagePrompt> {
   }
   return async ({ request, item, reference, feedback }) => {
     const env = (key: string) => Deno.env.get(key)
-    const model = resolveImageModel(env)
+    const model = request.illustrationModel || resolveImageModel(env)
     const quality = resolveImageQuality(env)
-    const reviewModel = Deno.env.get('OPENAI_REVIEW_MODEL') || 'gpt-4.1'
+    const reviewModel = request.illustrationModel === NEXT_IMAGE_MODEL ? 'gpt-4.1' : Deno.env.get('OPENAI_REVIEW_MODEL') || 'gpt-4.1'
     const styleBible = buildStyleBible(request.config, request.size, request.pageLayout || 'split')
     const styleAnchor = styleProfile(request.config?.imageStyle)?.anchor || ''
     const isCover = item.page === null || !item.prompt
@@ -213,12 +215,13 @@ function jobWorker(openaiKey: string): AttemptWorker<JobRequest, ImagePrompt> {
     const sceneText = item.prompt ? `${item.prompt.prompt || ''} ${item.prompt.visualBrief || ''} ${item.prompt.text || ''}` : ''
     const usePhoto = !!photo && sceneMentionsCharacter(sceneText, photo.character)
     const cast = isCover ? null : pageCast(request.sceneLedger, item.page!)
+    const wardrobe = isCover ? [] : sceneWardrobe(request.sceneLedger, item.page!)
     const coverCast = isCover ? coverCastRule(request.config, request.sceneLedger) : undefined
     const base = isCover
       ? buildCoverPrompt(styleBible, styleAnchor, !!reference, coverCast)
       : usePhoto
-        ? `${buildPagePrompt(item.prompt!, styleBible, styleAnchor, false, cast)}\n${photoReferenceClause(photo!.character)}`
-        : buildPagePrompt(item.prompt!, styleBible, styleAnchor, !!reference, cast)
+        ? `${buildPagePrompt(item.prompt!, styleBible, styleAnchor, false, cast, wardrobe)}\n${photoReferenceClause(photo!.character)}`
+        : buildPagePrompt(item.prompt!, styleBible, styleAnchor, !!reference, cast, wardrobe)
     const prompt = feedback?.length ? withReviewFeedback(base, feedback, styleAnchor) : base
     const activeReference = usePhoto ? photo!.dataUrl : reference
     const label = isCover ? 'cover' : `page ${item.page}`
@@ -242,12 +245,16 @@ function jobWorker(openaiKey: string): AttemptWorker<JobRequest, ImagePrompt> {
       brief: isCover ? COVER_REVIEW_BRIEF : pageScene(item.prompt!) + (item.prompt!.text ? `\nPage text: ${item.prompt!.text}` : ''),
       config: request.config,
       coverCast,
+      wardrobe,
       ...(!isCover && item.prompt?.textZone ? { textZone: item.prompt.textZone } : {}),
       ...(cast?.visible.length ? { expectedCast: cast.visible } : {}),
       ...(cast?.absent.length ? { absentCast: cast.absent } : {}),
       referenceDataUrl: activeReference || undefined,
     })
-    return { url, review }
+    const checked = request.illustrationModel === NEXT_IMAGE_MODEL && review.skipped
+      ? { pass: false, issues: ['The pilot stops if the picture checker is unavailable. No automatic regeneration was made.'] }
+      : review;
+    return { url, review: checked }
   }
 }
 
@@ -337,7 +344,7 @@ serve(async (req) => {
       const suiteConfig = (body.config || {}) as StoryConfig & { themePreset?: string }
       // Cover and back-cover spot art are plated square.
       const suiteSize = '1024x1024'
-      const suiteModel = resolveImageModel((key: string) => Deno.env.get(key))
+      const suiteModel = resolveImageModel((key: string) => Deno.env.get(key), user.id)
       const suiteQuality = resolveImageQuality((key: string) => Deno.env.get(key))
       const suiteBible = buildStyleBible(suiteConfig, suiteSize, body.pageLayout || 'split')
       const suiteAnchor = styleProfile(suiteConfig?.imageStyle)?.anchor || ''
@@ -463,9 +470,9 @@ serve(async (req) => {
         // after the accepted cover art is safely persisted.
         const styleHook = artDirectionEnabled((key) => Deno.env.get(key))
           ? ({ request, coverUrl }: { request: JobRequest; coverUrl: string }) =>
-              directCoverStyle(openaiKey, Deno.env.get('OPENAI_REVIEW_MODEL') || 'gpt-4.1', coverUrl, request.config, request.title)
+              request.illustrationModel === NEXT_IMAGE_MODEL ? Promise.resolve(undefined) : directCoverStyle(openaiKey, Deno.env.get('OPENAI_REVIEW_MODEL') || 'gpt-4.1', coverUrl, request.config, request.title)
           : undefined
-        const result = await runStep(store, jobWorker(openaiKey), body.jobId, user.id, undefined, styleHook, attemptsPerImage)
+        const result = await runStep(store, jobWorker(openaiKey), body.jobId, user.id, undefined, styleHook, (count, request) => request.illustrationModel === NEXT_IMAGE_MODEL ? TRIAL_ATTEMPTS_PER_IMAGE : attemptsPerImage(count))
         return result ? json(result) : json({ error: 'Unknown illustration job.' }, 404)
       }
       const status = await readImageJobStatus(store, { ...body, jobId: body.jobId }, user.id, MAX_CHAPTER_PAGES)
@@ -503,11 +510,17 @@ serve(async (req) => {
       return json({ error: preflightFailure.message }, preflightFailure.status)
     }
 
+    const nextModel = useNextModels((key) => Deno.env.get(key), user.id);
+    if (nextModel && (imageCount !== TRIAL_IMAGE_CALLS || !includeCover || pageSize !== '210×210 mm square' || resolveImageSize((key) => Deno.env.get(key), '1024x1024') !== '1024x1024')) {
+      return json({ error: 'The model pilot runs as one six-page square book with a cover; do not regenerate separate pictures.' }, 400);
+    }
+
     if (body.action !== 'start') throw new Error('Unknown illustration action')
     if (body.action === 'start') {
       const store = new SupabaseJobStore<JobRequest, ImagePrompt>(serviceClient())
       const request: JobRequest = {
         userId: user.id,
+        ...(nextModel ? { illustrationModel: NEXT_IMAGE_MODEL } : {}),
         pageSize,
         pageLayout: pageLayout || 'split',
         size: resolveImageSize((key: string) => Deno.env.get(key), OPENAI_SIZES[pageSize] || '1024x1536'),
@@ -555,7 +568,7 @@ serve(async (req) => {
     console.log('Generate images request: user', user.id, 'pages', prompts.length)
 
     const env = (key: string) => Deno.env.get(key)
-    const model = resolveImageModel(env)
+    const model = resolveImageModel(env, user.id)
     const quality = resolveImageQuality(env)
     const size = resolveImageSize(env, OPENAI_SIZES[pageSize] || '1024x1536')
     const reviewModel = Deno.env.get('OPENAI_REVIEW_MODEL') || 'gpt-4.1'
@@ -594,9 +607,10 @@ serve(async (req) => {
         const sceneText = `${promptData.prompt || ''} ${promptData.visualBrief || ''} ${promptData.text || ''}`
         const usePhoto = !!singlePhoto && sceneMentionsCharacter(sceneText, singlePhoto.character)
         const cast = pageCast(body.sceneLedger, promptData.page)
+        const wardrobe = sceneWardrobe(body.sceneLedger, promptData.page)
         const fullPrompt = usePhoto
-          ? `${buildPagePrompt(promptData, styleBible, styleAnchor, false, cast)}\n${photoReferenceClause(singlePhoto!.character)}`
-          : buildPagePrompt(promptData, styleBible, styleAnchor, !!referenceUrl, cast)
+          ? `${buildPagePrompt(promptData, styleBible, styleAnchor, false, cast, wardrobe)}\n${photoReferenceClause(singlePhoto!.character)}`
+          : buildPagePrompt(promptData, styleBible, styleAnchor, !!referenceUrl, cast, wardrobe)
         const activeReference = usePhoto ? singlePhoto!.dataUrl : referenceUrl
 
         console.log(`Generating image for page ${promptData.page} with model ${model} (${size}, ${quality}${referenceUrl ? ', with reference' : ''})`)
@@ -627,7 +641,9 @@ serve(async (req) => {
           }
           review = await reviewCandidate(openaiKey, reviewModel, url, {
             label: `page ${promptData.page}`,
-            brief: scene,
+            brief: scene + (promptData.text ? `
+Page text: ${promptData.text}` : ''),
+            wardrobe,
             config: promptData.config,
             referenceDataUrl: activeReference || undefined,
             ...(promptData.textZone ? { textZone: promptData.textZone } : {}),
