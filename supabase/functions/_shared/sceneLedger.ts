@@ -79,9 +79,27 @@ export function pageCast(ledger:unknown,page:number):{visible:string[];absent:st
   return {visible:[...s.characters],absent:all.filter(c=>!(s.characters as string[]).includes(c))};
 }
 
+// Passing the exact, page-specific outfit as its own prompt input makes
+// footwear visible to the image model and the reviewer even if the prose
+// never mentions it. No inference for legacy or unplanned wardrobe.
+export function sceneWardrobe(value: unknown, page: number): string[] {
+  if (!record(value) || !record(value.outfits) || !Array.isArray(value.scenes)) return [];
+  const outfits = value.outfits;
+  const scene = value.scenes.find(s => record(s) && s.page === page);
+  if (!record(scene) || !Array.isArray(scene.characters) || !record(scene.outfits)) return [];
+  const assigned = scene.outfits;
+  return scene.characters.flatMap(character => {
+    if (!nonempty(character) || !owns(assigned, character)) return [];
+    const id = assigned[character];
+    if (!nonempty(id) || !owns(outfits, id)) return [];
+    const description = outfits[id];
+    return nonempty(description) ? [`${character}: ${description}`] : [];
+  });
+}
+
 export const SCENE_PLAN_INSTRUCTIONS=`WHOLE-BOOK CONTINUITY (required before any prose or illustration):
 Return sceneLedger with locations: object of stable location IDs -> visibly distinct building/door/interior descriptions; outfits: object of stable outfit IDs -> exact garment/colour descriptions (include animal-natural-coat for pets); scenes: array in page order with {page,locationId,time,characters:[stable character IDs],outfits:{characterId:outfitId},props:{stablePropId:holder-or-location},transition:string}.
-Scenery-only pages may have empty characters and outfits. Every animal needs an explicit natural-coat outfit, not human clothing. Every visible grown-up (parent, carer, teacher, nursery worker) is a stable named character with their own ID and a fixed outfit for the day - the same adult keeps the SAME outfit ID on every page they appear unless an explicit transition explains a change. A character who is not listed for a page must not appear in that page's illustration at all. Use the SAME location ID and visual features on every return. Home and school/nursery must have different doors/interiors. Choose a fixed daytime outfit and reuse it until an explicit change. Pets cannot teleport inside after goodbye outside. Track each recurring toy across carried/put-down/retrieved states. Each state change must have an explicit causal transition, including travel, time, entry/exit, clothing or prop handoff. Keep the plan simple enough for the chosen page count. Ensure every page visualBrief and imagePrompt obey that state. Do not solve mismatched scenes with vague wording.`;
+Scenery-only pages may have empty characters and outfits. Every animal needs an explicit natural-coat outfit, not human clothing. Every visible grown-up (parent, carer, teacher, nursery worker) is a stable named character with their own ID and a fixed outfit for the day - the same adult keeps the SAME outfit ID on every page they appear unless an explicit transition explains a change. A character who is not listed for a page must not appear in that page's illustration at all. Use the SAME location ID and visual features on every return. Home and school/nursery must have different doors/interiors. Choose a fixed daytime outfit and reuse it until an explicit change. For each human outfit, explicitly name the footwear type and colour (e.g. red closed-toe shoes, blue sandals or yellow wellies); include socks when visible. If the scene really calls for bare feet or socks only (bedtime, bathing, swimming or a deliberate indoor routine), put that exact state in a separate outfit. A shoe-on/shoe-off change must have a visible or clearly stated scene transition, and subsequent pages keep that state until the next change. Carry the same footwear wording into each visual brief and image prompt for that outfit. Pets cannot teleport inside after goodbye outside. Track each recurring toy across carried/put-down/retrieved states. Each state change must have an explicit causal transition, including travel, time, entry/exit, clothing or prop handoff. Keep the plan simple enough for the chosen page count. Ensure every page visualBrief and imagePrompt obey that state. Do not solve mismatched scenes with vague wording.`;
 
 export function imageSceneIssues(ledger:unknown,prompts:unknown):string[]{
  const l=ledger as SceneLedger;
