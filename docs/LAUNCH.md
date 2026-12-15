@@ -80,6 +80,7 @@ Secrets (`supabase secrets set NAME=value`):
 | `STRIPE_SECRET_KEY` | paid exports | `sk_test_...` first, `sk_live_...` at launch |
 | `STRIPE_WEBHOOK_SECRET` | stripe-webhook | from step 3 |
 | `PRINT_ENABLED`, `PRINT_PRICE_PENCE`, `PEECHO_API_KEY`, `PEECHO_API_URL`, `PEECHO_OFFERING_ID_A5` (`_A4`, `_SQUARE`, `_LANDSCAPE`), `PRINT_MIN_PAGES`, `PRINT_PAGE_MULTIPLE` | printing | leave unset until step 6 |
+| `PRINT_PDF_ENABLED` | optional private print-layout PDF download | set to `true` to enable QA-checked print PDF downloads without enabling print checkout or orders |
 
 ## 3. Stripe dashboard
 
