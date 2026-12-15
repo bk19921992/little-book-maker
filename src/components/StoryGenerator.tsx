@@ -83,9 +83,9 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   useEffect(() => {
     if (!user || !config.storyId || (!config.pages?.length && !config.scenePlanDraft)) return;
     if (currentStep !== 'edit' && currentStep !== 'export' && !config.scenePlanDraft) return;
-    // Cheap change fingerprint: text plus each picture's length and tail.
+    // Cheap change fingerprint: title and text plus each picture's length and tail.
     const pic = (url?: string) => (url ? `${url.length}:${url.slice(-24)}` : '');
-    const snapshot = JSON.stringify([config.storyId, (config.pages || []).map((p) => [p.page, p.text, pic(p.imageUrl), p.imageLocked]), pic(config.coverImageUrl),config.outline?.sceneLedger,config.scenePlanDraft, config.illustrationRepair]);
+    const snapshot = JSON.stringify([config.storyId, config.title, (config.pages || []).map((p) => [p.page, p.text, pic(p.imageUrl), p.imageLocked]), pic(config.coverImageUrl),config.outline?.sceneLedger,config.scenePlanDraft, config.illustrationRepair]);
     if (snapshot === lastSaved.current) return;
     const timer = setTimeout(() => {
       if (editorBusy) return;
