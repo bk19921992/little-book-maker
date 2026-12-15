@@ -77,6 +77,7 @@ export interface StoryConfig {
   exports?: {
     webPdfUrl?: string;
     printPdfUrl?: string;
+    printBlockers?: { where: string; check: string }[];
   };
 }
 
@@ -185,7 +186,8 @@ export interface WriteResponse {
 
 export interface ExportResponse {
   webPdfUrl: string;
-  printPdfUrl: string | null;   // null while print ordering is off: no press plate is made
+  printPdfUrl: string | null;   // absent if disabled or withheld by print QA
+  printBlockers?: { where: string; check: string }[];
 }
 
 export interface PrintOrderResponse {
