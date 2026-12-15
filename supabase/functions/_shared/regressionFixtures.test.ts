@@ -5,7 +5,7 @@
 // built the cast gate; 3-4 are the original book's real defects.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pageCast, sceneContext, SCENE_PLAN_INSTRUCTIONS, type SceneLedger } from './sceneLedger.ts';
+import { pageCast, sceneContext, sceneWardrobe, SCENE_PLAN_INSTRUCTIONS, type SceneLedger } from './sceneLedger.ts';
 import { buildPagePrompt, buildReviewPrompt } from '../generate-images/prompts.ts';
 import { bookFingerprint } from './bookContinuity.ts';
 
@@ -123,4 +123,35 @@ test('fixture 11 (text baked into art): the review rejects legible words inside 
 test('fixture 12 (adult wardrobe drift): the planner holds grown-ups to one outfit per day', () => {
   assert.match(SCENE_PLAN_INSTRUCTIONS, /Every visible grown-up \(parent, carer, teacher, nursery worker\) is a stable named character/);
   assert.match(SCENE_PLAN_INSTRUCTIONS, /the same adult keeps the SAME outfit ID on every page they appear/);
+});
+
+
+test('split wardrobe stays fixed until the planned shoes-off transition', () => {
+  const ledger = nurseryLedger();
+  ledger.outfits.day += ', red closed-toe shoes';
+  ledger.outfits.sleep = 'blue pyjamas, bare feet';
+  ledger.scenes.push({page: 4, locationId: 'home', time: 'bedtime', characters: ['child'], outfits: {child: 'sleep'}, props: {}, transition: 'Back home, the child takes off the shoes and gets into bed.'});
+  assert.match(SCENE_PLAN_INSTRUCTIONS, /shoe-on\/shoe-off change must have a visible or clearly stated scene transition/);
+  const day = sceneWardrobe(ledger, 2);
+  assert.deepEqual(day, sceneWardrobe(ledger, 3));
+  assert.deepEqual(day, ['child: mustard-yellow t-shirt, soft blue shorts, red closed-toe shoes']);
+  const sleep = sceneWardrobe(ledger, 4);
+  assert.deepEqual(sleep, ['child: blue pyjamas, bare feet']);
+  assert.deepEqual(sceneWardrobe(undefined, 2), []);
+  assert.deepEqual(sceneWardrobe({outfits: {}, scenes: [{page: 2, characters: ['child'], outfits: { child: '__proto__' }}]}, 2), []);
+  const scene = {page: 2, prompt: 'The child goes out to play.'};
+  for (const reference of [false, true]) {
+    const drawn = buildPagePrompt(scene, 'BIBLE', 'ANCHOR', reference, pageCast(ledger, 2), day);
+    assert.match(drawn, /EXACT WARDROBE FOR THIS SCENE \(overrides reference clothing\)/);
+    assert.match(drawn, /red closed-toe shoes/);
+    assert.match(drawn, /matching shoes on both feet/);
+  }
+  const review = buildReviewPrompt({label: 'page 2', brief: scene.prompt, wardrobe: day});
+  assert.match(review, /red closed-toe shoes/);
+  assert.match(review, /reject a clearly bare or sock-only foot/);
+  assert.match(review, /hidden by the crop, bedding or a prop is not a mismatch/);
+  assert.match(review, /Open-toe sandals correctly show some toes/);
+  const bedtime = buildReviewPrompt({label: 'page 4', brief: 'Bedtime', wardrobe: sleep});
+  assert.match(bedtime, /blue pyjamas, bare feet/);
+  assert.match(bedtime, /explicitly calls for bare feet or socks only, do not impose shoes/);
 });
