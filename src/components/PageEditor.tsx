@@ -6,6 +6,7 @@ import React, { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
@@ -227,6 +228,21 @@ export const PageEditor: React.FC<PageEditorProps> = ({
         <StoryReader title={config.title} pages={pages} outline={config.outline} startPage={selectedPage}>
           <Button type="button" variant="outline"><BookOpen aria-hidden="true" /> Read from page {selectedPage}</Button>
         </StoryReader>
+      </div>
+
+      <div className="story-card space-y-2 p-4">
+        <Label htmlFor="editor-book-title">Book title</Label>
+        <Input
+          id="editor-book-title"
+          value={config.title ?? ''}
+          maxLength={80}
+          disabled={illustrationControlsLocked}
+          onChange={(event) => onConfigChange({ title: event.target.value, exports: undefined })}
+          aria-describedby="editor-book-title-hint"
+        />
+        <p id="editor-book-title-hint" className="text-sm text-muted-foreground">
+          Changes the front cover and title page. Review the updated book before exporting a new PDF.
+        </p>
       </div>
 
       {(missingPages.length > 0 || missingCover || hasIllustrationRepair || illustrationMessage) && (
