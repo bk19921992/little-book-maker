@@ -1,5 +1,6 @@
 import { animalLead } from '../_shared/animalLead.ts'
 import { canonicalCastContext, generateBookDraft } from './bookDraft.ts';
+import { TRIAL_STORY_PAGES, useNextModels } from '../_shared/modelTrial.ts';
 import { sceneGateVerdict, sceneLedgerIssues, sceneContext } from '../_shared/sceneLedger.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { AuthError, requireUser, unauthorisedResponse } from "../_shared/auth.ts"
@@ -35,6 +36,11 @@ serve(async (req) => {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
+    }
+
+    const nextModel = useNextModels((key) => Deno.env.get(key), user.id);
+    if (nextModel && config.lengthPages !== TRIAL_STORY_PAGES) {
+      return new Response(JSON.stringify({ error: 'The model pilot uses exactly six story pages.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     const continuityIssues = sceneLedgerIssues(outline?.sceneLedger,config.lengthPages);
@@ -92,7 +98,7 @@ Personal Touches to Include Naturally:
 ${config.personal.pets ? `- Pets: ${config.personal.pets}` : ''}
 ${config.personal.dedication ? `- Special Note: ${config.personal.dedication}` : ''}
 
-Whole-book scene sequence (do not contradict neighbouring pages, invent props, clothing changes or locations):
+Whole-book scene sequence (keep the planned outfit and footwear consistent until its transition; do not invent a clothing change, prop or location, or mention footwear when it does not matter to the story):
 ${sequenceContext}
 
 Page Requirements:
@@ -145,7 +151,7 @@ ${CRAFT_RULES}
     if (pagePrompts.length !== expectedPages.length || pagePrompts.some((p: { pageOutline: { page: number } }, i: number) => p.pageOutline.page !== expectedPages[i])) {
       throw new Error('The story plan must cover every page in order. No pages written.')
     }
-    const draft = await generateBookDraft({ fetcher: fetch, key: openaiKey, prompts: pagePrompts.map((p: { writingPrompt: string }) => p.writingPrompt), pageNumbers: expectedPages, castLock })
+    const draft = await generateBookDraft({ fetcher: fetch, key: openaiKey, prompts: pagePrompts.map((p: { writingPrompt: string }) => p.writingPrompt), pageNumbers: expectedPages, castLock, nextModel })
     const wholeBookDraft = JSON.stringify([...draft].map(([page, text]) => ({ page, text })))
     const revisionContext = `${castLock}\nWHOLE-BOOK DRAFT (do not change identities or contradict adjacent pages):\n${wholeBookDraft}`
     const pagePromises = pagePrompts.map(async ({ pageOutline }: { pageOutline: { page: number; wordCount?: number; wordsTarget?: number } }) => {
@@ -161,7 +167,7 @@ ${CRAFT_RULES}
       // adjusting (up to 3). A single pass did not converge often enough -
       // whole-book drafts overshoot the band systematically - and every page
       // left out of range stops the book at the editor wall.
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; attempt < (nextModel ? 1 : 3); attempt++) {
         const words = countWords(pageText)
         if (words >= min && words <= max) break
         console.log(`Adjusting page ${pageOutline.page} from ${words} words to within ${min}-${max} (attempt ${attempt + 1})`)
@@ -190,7 +196,7 @@ ${CRAFT_RULES}
       // band past its cap. Prompts alone do not hold the limits, so verify
       // programmatically and rebreak with up to 3 targeted passes.
       const needsRebreak = (t: string) => contractViolations(t, config.readingLevel, config.pageSize).length > 0
-      for (let attempt = 0; attempt < 3 && needsRebreak(pageText); attempt++) {
+      for (let attempt = 0; attempt < (nextModel ? 1 : 3) && needsRebreak(pageText); attempt++) {
         console.log(`Rebreaking page ${pageOutline.page} (attempt ${attempt + 1}): ${contractViolations(pageText, config.readingLevel, config.pageSize).join('; ')}`)
         const rebreak = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
@@ -218,7 +224,7 @@ ${CRAFT_RULES}
       if (needsRebreak(pageText)) {
         const pageDetail = pagePrompts[pageOutline.page - 1].writingPrompt
         const repairTarget = Math.min(max, min + 2)
-        for (let attempt = 0; attempt < 2 && needsRebreak(pageText); attempt++) {
+        for (let attempt = 0; attempt < (nextModel ? 1 : 2) && needsRebreak(pageText); attempt++) {
           const finish = await fetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
             headers: { 'Authorization': `Bearer ${openaiKey}`, 'Content-Type': 'application/json' },
@@ -275,7 +281,7 @@ ${CRAFT_RULES}
       const storyText = pages.map((pg: { text: string }) => pg.text).join('\n')
       const titleBase = buildTitlePrompt({ childName, storyType: config.storyType, openingText })
       let rejectReason = ''
-      for (let attempt = 1; attempt <= 2 && !title; attempt++) {
+      for (let attempt = 1; attempt <= (nextModel ? 1 : 2) && !title; attempt++) {
         try {
           const titleResp = await fetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
