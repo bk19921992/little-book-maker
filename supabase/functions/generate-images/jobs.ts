@@ -136,12 +136,12 @@ export async function runStep<R, P>(
   userId: string,
   now: () => Date = () => new Date(),
   afterAcceptedCover?: AfterAcceptedCover<R>,
-  attemptLimitForCount: (imageCount: number) => number = () => MAX_ATTEMPTS,
+  attemptLimitForCount: (imageCount: number, request: R) => number = () => MAX_ATTEMPTS,
 ): Promise<StepResult | null> {
   const job = await store.getJob(jobId, userId)
   if (!job || job.status === 'cancelled') return null
   const items = await store.listItems(jobId)
-  const attemptLimit = attemptLimitForCount(items.length)
+  const attemptLimit = attemptLimitForCount(items.length, job.request)
   const remainingAfter = (doneKey?: string) =>
     items.filter((i) => !isTerminal(i) && i.item_key !== doneKey).length
 
