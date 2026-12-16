@@ -1,3 +1,5 @@
+import { PdfSaveNotice } from './PdfSaveNotice';
+import { readWebPdfResult } from '../lib/exportSave';
 import React, { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -102,14 +104,16 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
       setExportError(null);
       const response = await api.exportPDF(config, config.pages, config.storyId, true, config.coverImageUrl);
       if (!current()) return;
+      const {url, status: saveStatus} = readWebPdfResult(response);
       onConfigChange({
         exports: {
-          webPdfUrl: response.webPdfUrl,
+          webPdfSaveStatus: saveStatus,
+          webPdfUrl: url,
           printPdfUrl: response.printPdfUrl ?? undefined,
           printBlockers: response.printBlockers,
         },
       });
-      toast.success(response.printPdfUrl ? 'PDFs generated successfully!' : 'Web PDF generated successfully!');
+      if (saveStatus === 'saved') toast.success('Web PDF ready and saved to My books.');
     } catch (error) {
       if (current()) {
         const message = exportErrorMessage(error);
@@ -267,6 +271,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
   };
 
   const storyTitle = displayTitle(config);
+  const webPdfStatus = config.exports?.webPdfSaveStatus ?? 'unknown';
 
   const handleCreateAnother = () => {
     onReset();
@@ -355,13 +360,11 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
 
           {exportError && <ExportBlockerNotice message={exportError} />}
 
-          {config.exports?.webPdfUrl && (
-            <Alert>
-              <CheckCircle className="h-4 w-4" />
-              <AlertDescription>
-                {config.exports.printPdfUrl ? 'PDFs generated. Download your book below.' : 'Web PDF ready. Do not use the web PDF for printing.'}
-              </AlertDescription>
-            </Alert>
+          {!exportError && config.exports?.webPdfUrl && (
+            <PdfSaveNotice
+              status={webPdfStatus}
+              onDownload={() => downloadFile(config.exports!.webPdfUrl!, `${storyTitle}-web.pdf`)}
+            />
           )}
 
           {config.exports?.webPdfUrl && !config.exports.printPdfUrl && (
@@ -375,7 +378,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                       {config.exports.printBlockers.map(({ where, check }, i) => <li key={i}>{where}: {check}</li>)}
                     </ul>
                   </details>
-                ) : 'A print-layout PDF is not available for this export.'}
+                ) : 'A print-layout PDF is not available for this export. Do not use the web PDF for printing.'}
               </AlertDescription>
             </Alert>
           )}
@@ -386,18 +389,18 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
             </Button>
 
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Button
+              {(!config.exports?.webPdfUrl || webPdfStatus === 'saved') && <Button
                 variant="ghost"
                 onClick={() => {
                   if (config.exports?.webPdfUrl) {
                     downloadFile(config.exports.webPdfUrl, `${storyTitle}-web.pdf`);
                   }
                 }}
-                disabled={!config.exports?.webPdfUrl}
+                disabled={!!exportError || !config.exports?.webPdfUrl}
               >
                 <Download className="w-4 h-4 mr-2" />
                 Download Web PDF
-              </Button>
+              </Button>}
               {config.exports?.printPdfUrl && (
                 <Button variant="outline" onClick={() => {
                   if (config.exports?.printPdfUrl) downloadFile(config.exports.printPdfUrl, `${storyTitle}-print.pdf`);
