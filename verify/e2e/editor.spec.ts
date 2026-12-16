@@ -158,7 +158,7 @@ test('scene-valid saved book: regenerate, continuity review, free export', async
   await page.getByRole('button', { name: 'Generate PDFs' }).click();
   await expect(page.getByText('Your first book is free.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByText('PDFs generated. Download your book below.')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('alert').getByText('Web PDF ready and saved to My books.')).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole('button', { name: 'Download Print PDF' })).toBeVisible();
   await expect(page.getByRole('button', { name: /order print/i })).toHaveCount(0);
   await expect(page.getByText('Alex and Pip', { exact: true })).toBeVisible();
