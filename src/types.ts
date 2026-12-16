@@ -1,3 +1,4 @@
+import type { PdfSaveStatus } from './lib/exportSave';
 import type { SequenceReview } from '../supabase/functions/_shared/bookContinuity';
 import type { SceneLedger } from '../supabase/functions/_shared/sceneLedger';
 // Core types for the storybook generator
@@ -76,6 +77,7 @@ export interface StoryConfig {
   pages?: StoryPage[];
   exports?: {
     webPdfUrl?: string;
+    webPdfSaveStatus?: PdfSaveStatus;
     printPdfUrl?: string;
     printBlockers?: { where: string; check: string }[];
   };
@@ -185,6 +187,10 @@ export interface WriteResponse {
 }
 
 export interface ExportResponse {
+  success?: boolean;
+  error?: string;
+  saved?: boolean;
+  saveStatus?: PdfSaveStatus;
   webPdfUrl: string;
   printPdfUrl: string | null;   // absent if disabled or withheld by print QA
   printBlockers?: { where: string; check: string }[];
