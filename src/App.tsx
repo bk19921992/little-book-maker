@@ -17,15 +17,12 @@ function HomeRoute() {
 }
 const TestimonialPreview = import.meta.env.DEV && import.meta.env.VITE_SHOW_TESTIMONIAL_PREVIEW === "true" ? lazy(() => import("./pages/TestimonialPreview")) : null;
 const ExportProofPreview = import.meta.env.DEV && import.meta.env.VITE_SHOW_EXPORT_PROOF === "true" ? lazy(() => import("./pages/ExportProofPreview")) : null;
-const PdfSaveProof = typeof __PDF_SAVE_PREVIEW__ !== "undefined" && __PDF_SAVE_PREVIEW__ ? lazy(() => import("./pages/PdfSaveProof")) : null;
 const BookApp = lazy(() => import("./pages/BookApp"));
 const Sample = lazy(() => import("./pages/Sample"));
 const GuideChristmas = lazy(() => import("./pages/GuideChristmas"));
 const queryClient = new QueryClient();
 
-const App = () => PdfSaveProof && window.location.pathname === "/qa/pdf-save" ? (
-  <Suspense fallback={<p role="status">Opening synthetic proof...</p>}><PdfSaveProof /></Suspense>
-) : (
+const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
