@@ -12,3 +12,5 @@ Allow: /
 
 User-agent: *
 Allow: /
+
+Sitemap: https://make.thechildrenslibrary.uk/sitemap.xml
