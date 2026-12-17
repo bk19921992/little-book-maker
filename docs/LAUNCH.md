@@ -77,6 +77,7 @@ Secrets (`supabase secrets set NAME=value`):
 | Secret | Needed for | Notes |
 |---|---|---|
 | `OPENAI_API_KEY` | stories, pictures | already set |
+| `OPENAI_NEXT_MODELS_TEST_USER_ID` | optional new-model pilot | leave unset for normal traffic; set one authorised test user ID to try GPT-6.3 Astra planning/drafting and GPT-Image-2.6 Sunburst art through Make; one attempt per illustration in a six-page square book plus cover |
 | `STRIPE_SECRET_KEY` | paid exports | `sk_test_...` first, `sk_live_...` at launch |
 | `STRIPE_WEBHOOK_SECRET` | stripe-webhook | from step 3 |
 | `PRINT_ENABLED`, `PRINT_PRICE_PENCE`, `PEECHO_API_KEY`, `PEECHO_API_URL`, `PEECHO_OFFERING_ID_A5` (`_A4`, `_SQUARE`, `_LANDSCAPE`), `PRINT_MIN_PAGES`, `PRINT_PAGE_MULTIPLE` | printing | leave unset until step 6 |

@@ -37,7 +37,7 @@ export function ContinuityReview({config,onConfigChange,onReady}:{config:StoryCo
   return <section className="border rounded-xl p-4 space-y-4" aria-label="Whole-book continuity review">
     <h2 className="text-xl font-bold">Whole-book continuity</h2>
     <p role="status">{message}</p>
-    <p className="text-sm text-muted-foreground">Line fit and individual picture checks do not check the story sequence. Compare every page with its neighbours and earlier locations. Failed or uncertain checks block export. This is a human visual review, not an automatic guarantee.</p>
+    <p className="text-sm text-muted-foreground">Line fit and individual picture checks do not check the story sequence. Compare every page with its neighbours and earlier locations. Under clothes and appearance, check both visible feet against the planned outfit. Do not count a cropped or covered foot as a missing shoe. Failed or uncertain checks block export. This is a human visual review, not an automatic guarantee.</p>
     <Button variant="outline" onClick={()=>setExpanded(!expanded)}>{expanded?'Close sequence review':'Review the full sequence'}</Button>
     {expanded&&<div className="space-y-4">
       <label className="block">Reviewer name<input className="block border rounded p-2 w-full" value={reviewer} onChange={e=>{setReviewer(e.target.value);if(config.continuityReview)onConfigChange({continuityReview:undefined})}} /></label>

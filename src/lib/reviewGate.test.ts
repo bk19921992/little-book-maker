@@ -90,3 +90,16 @@ test('missing cover verdict alone blocks checkout after all requested page verdi
   assert.ok(r.updates.pages!.every((page) => page.imageReview === 'passed'));
   assert.equal(r.updates.coverImageReview, undefined);
 });
+
+
+test('pre-export review includes scene footwear even if the story never names the shoes', async () => {
+  const c = book({ coverImageReview: 'passed' });
+  c.outline = { pages: [], sceneLedger: { locations: { garden: 'garden' }, outfits: { day: 'blue dungarees, green shoes' }, scenes: [{ page: 2, locationId: 'garden', time: 'day', characters: ['child'], outfits: { child: 'day' }, props: {}, transition: '' }] } } as StoryConfig['outline'];
+  const briefs = new Map<string, string>();
+  await recheckUnreviewedImages({ async reviewImages(items) {
+    for (const i of items) briefs.set(i.label, i.brief ?? '');
+    return { reviews: items.map(i => ({ label: i.label, pass: true, issues: [] })) };
+  } }, c);
+  assert.match(briefs.get('page:2') || '', /Scene wardrobe: child: blue dungarees, green shoes/);
+  assert.doesNotMatch(briefs.get('page:3') || '', /green shoes/);
+});
