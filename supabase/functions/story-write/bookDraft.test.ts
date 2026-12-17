@@ -38,7 +38,7 @@ test('actual raw approved-test fixture: no named child/pet/toy is supplied; stab
  const c=JSON.parse(fs.readFileSync(new URL('./rawGeneric.fixture.json',import.meta.url),'utf8'))
  assert.deepEqual(c.children,[]);assert.deepEqual(c.personal,{});assert.deepEqual(c.characters,['Friendly dog'])
  const lock=canonicalCastContext(c,c.outline.sceneLedger)
- assert.match(lock,/protagonist is unnamed/);assert.match(lock,/favorite-toy/);assert.match(lock,/animal-natural-coat/);assert.match(lock,/the favourite toy/)
+ assert.match(lock,/protagonist is unnamed/);assert.match(lock,/favorite-toy/);assert.match(lock,/animal-natural-coat/);assert.match(lock,/Do not present a toy/)
  let calls=0
  const draft=await generateBookDraft({key:'synthetic',castLock:lock,pageNumbers:c.outline.pages.map((p:{page:number})=>p.page),prompts:c.outline.pages.map((p:unknown)=>JSON.stringify(p)),fetcher:async(_url,opts)=>{calls++;const prompt=String(opts?.body);for(const text of ['favorite-toy','Friendly dog','outside-house','bedroom','polka dots'])assert.ok(prompt.includes(text));return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({pages:c.outline.pages.map((p:{page:number})=>({page:p.page,text:'The child holds the favourite toy. The friendly dog rests nearby.'}))})}}]}))}})
  assert.equal(calls,1);assert.equal(draft.size,6)

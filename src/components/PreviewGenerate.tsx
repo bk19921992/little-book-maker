@@ -12,7 +12,7 @@ import { api } from '../api';
 import { pagesNeedingTextFix, validateStoryConfig } from '../lib/validation';
 import { toast } from 'sonner';
 import { saveGuestDraft } from '../state';
-import { andList, coverFallbackNote, resolveAutoFormat } from '../lib/format';
+import { andList, coverFallbackNote, previewPageSize, resolveAutoFormat } from '../lib/format';
 import { imageConfig } from '../lib/imageRequest';
 import { writeResultUpdates } from '../lib/backMatter';
 import { applyJobItems, finishedBookConfig, illustrationTracker, runImageJob } from '../lib/imageJob';
@@ -495,7 +495,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
                 <div className="flex justify-between">
                   <span className="text-sm font-medium">Page Size:</span>
                   <span className="text-sm text-muted-foreground">
-                    {config.pageSize}{config.formatMode === 'auto' && config.formatReason ? ' (AI picked)' : ''}
+                    {previewPageSize(config)}
                   </span>
                 </div>
               </div>

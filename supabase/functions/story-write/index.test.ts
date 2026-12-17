@@ -12,6 +12,7 @@ import * as craftHelpers from './craftRules.ts'
 import * as castHelpers from './castText.ts'
 import * as textHelpers from '../_shared/textContract.ts'
 import * as sceneHelpers from '../_shared/sceneLedger.ts'
+import * as personalDetails from '../_shared/storyPersonalDetails.ts'
 import * as titleHelpers from '../_shared/title.ts'
 
 const config={children:[],characters:['a friendly dog'],personal:{},storyType:'Adventure',setting:'Garden',lengthPages:6,readingLevel:'Toddler 2–3',narrationStyle:'Gentle prose',palette:['blue'],imageStyle:'Watercolour',pageSize:'A5 portrait'}
@@ -26,7 +27,7 @@ async function run({short=false,invalid=false,named=false,longLine=false}={}){
   return new Response(JSON.stringify({choices:[{message:{content}}]}))
  }
  let handler:(req:Request)=>Promise<Response>=()=>{throw Error('handler missing')}
- const ctx={...leadHelpers,...fitHelpers,...draftHelpers,...craftHelpers,...castHelpers,...textHelpers,...sceneHelpers,...titleHelpers,Request,Response,JSON,Map,AbortSignal,console:{log(){},warn(){},error(){}},fetch:external,Deno:{env:{get:(key:string)=>key==='OPENAI_API_KEY'?'synthetic-key':undefined}},serve:(fn:typeof handler)=>{handler=fn},AuthError:class extends Error{},requireUser:async()=>({id:'synthetic-user'}),unauthorisedResponse:()=>new Response('unauthorized',{status:401}),getCorsHeaders:()=>({}),serviceClient:()=>({}),claimBook:async()=>true,bookPaymentRequired:()=>new Response('payment',{status:402}),validateStoryConfig:()=>null}
+ const ctx={...leadHelpers,...fitHelpers,...draftHelpers,...craftHelpers,...castHelpers,...textHelpers,...sceneHelpers,...titleHelpers,...personalDetails,Request,Response,JSON,Map,AbortSignal,console:{log(){},warn(){},error(){}},fetch:external,Deno:{env:{get:(key:string)=>key==='OPENAI_API_KEY'?'synthetic-key':undefined}},serve:(fn:typeof handler)=>{handler=fn},AuthError:class extends Error{},requireUser:async()=>({id:'synthetic-user'}),unauthorisedResponse:()=>new Response('unauthorized',{status:401}),getCorsHeaders:()=>({}),serviceClient:()=>({}),claimBook:async()=>true,bookPaymentRequired:()=>new Response('payment',{status:402}),validateStoryConfig:()=>null}
  const source=fs.readFileSync(path.join(import.meta.dirname,'index.ts'),'utf8').replace(/^import[^\n]+\n/gm,'')
  vm.runInNewContext(ts.transpile(source,{target:ts.ScriptTarget.ES2022}),ctx)
  const response=await handler(new Request('https://test.invalid',{method:'POST',body:JSON.stringify({config:named?{...config,children:['Aoife'],personal:{pets:'Pepper the cat',favouriteToy:'Bun-bun'}}:config,outline,storyId:'synthetic-story'})}))
@@ -37,6 +38,8 @@ test('actual handler: six-page generic book gets exactly one joint first draft a
  assert.equal(r.body.title,'The Child and the Blue Teddy')
  assert.match(r.calls[0].messages[0].content,/protagonist is unnamed/)
  assert.match(r.calls[0].messages[1].content,/Child with blue teddy and dog/)
+ assert.match(r.calls[0].messages[1].content,/No favourite toy was supplied/)
+ assert.match(r.calls[0].messages[0].content,/singular they\/them unless explicitly supplied/)
  assert.match(r.calls[0].messages[1].content,/Every sentence needs a verb/,'craft rules reach the whole-book draft request')
  assert.doesNotMatch(JSON.stringify(r.body),/Amelia|Sophie|Maya|Charlie/)
 })
@@ -73,7 +76,7 @@ test('actual handler: a page stuck mid-sentence gets a focused finish pass and s
   return new Response(JSON.stringify({choices:[{message:{content}}]}))
  }
  let handler:(req:Request)=>Promise<Response>=()=>{throw Error('handler missing')}
- const ctx={...leadHelpers,...fitHelpers,...draftHelpers,...craftHelpers,...castHelpers,...textHelpers,...sceneHelpers,...titleHelpers,Request,Response,JSON,Map,AbortSignal,console:{log(){},warn(){},error(){}},fetch:external,Deno:{env:{get:(key:string)=>key==='OPENAI_API_KEY'?'synthetic-key':undefined}},serve:(fn:typeof handler)=>{handler=fn},AuthError:class extends Error{},requireUser:async()=>({id:'synthetic-user'}),unauthorisedResponse:()=>new Response('unauthorized',{status:401}),getCorsHeaders:()=>({}),serviceClient:()=>({}),claimBook:async()=>true,bookPaymentRequired:()=>new Response('payment',{status:402}),validateStoryConfig:()=>null}
+ const ctx={...leadHelpers,...fitHelpers,...draftHelpers,...craftHelpers,...castHelpers,...textHelpers,...sceneHelpers,...titleHelpers,...personalDetails,Request,Response,JSON,Map,AbortSignal,console:{log(){},warn(){},error(){}},fetch:external,Deno:{env:{get:(key:string)=>key==='OPENAI_API_KEY'?'synthetic-key':undefined}},serve:(fn:typeof handler)=>{handler=fn},AuthError:class extends Error{},requireUser:async()=>({id:'synthetic-user'}),unauthorisedResponse:()=>new Response('unauthorized',{status:401}),getCorsHeaders:()=>({}),serviceClient:()=>({}),claimBook:async()=>true,bookPaymentRequired:()=>new Response('payment',{status:402}),validateStoryConfig:()=>null}
  const source=fs.readFileSync(path.join(import.meta.dirname,'index.ts'),'utf8').replace(/^import[^\n]+\n/gm,'')
  vm.runInNewContext(ts.transpile(source,{target:ts.ScriptTarget.ES2022}),ctx)
  const response=await handler(new Request('https://test.invalid',{method:'POST',body:JSON.stringify({config,outline,storyId:'synthetic-story'})}))

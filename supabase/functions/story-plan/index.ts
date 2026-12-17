@@ -10,6 +10,7 @@ import { checkAndRecordUsage, tooManyRequestsResponse } from "../_shared/usage.t
 import { wordRange } from "../_shared/textContract.ts"
 import { claimBook, bookPaymentRequired } from "../_shared/bookGate.ts"
 import { coerceFormatSuggestion } from "./format.ts"
+import { storyPlanPersonalRules } from "../_shared/storyPersonalDetails.ts"
 import { STORY_SHAPE_INSTRUCTIONS } from "./planPrompt.ts"
 
 // Vocabulary note for story types whose everyday meaning is ambiguous.
@@ -161,7 +162,6 @@ ${storyTypeNote(config.storyType)}
 
 Personal Details to Include:
 - Town/City: ${config.personal.town || 'a lovely town'}
-- Favorite Toy: ${config.personal.favouriteToy || 'their favorite toy'}
 - Favorite Color: ${config.personal.favouriteColour || 'bright colors'}
 ${config.personal.pets ? `- Pets: ${config.personal.pets}` : ''}
 ${config.personal.dedication ? `- Dedication: ${config.personal.dedication}` : ''}
@@ -169,7 +169,7 @@ ${config.personal.dedication ? `- Dedication: ${config.personal.dedication}` : '
 CONTINUITY & CAST LOCK (owner direction 23 Nov 2026 - a book that contradicts itself is unsellable):
 - Open with a CHARACTER & PROP BIBLE: one locked line per character and recurring prop (species/breed, age, hair, face, outfit, colour) using the details above. Then repeat those locked descriptions VERBATIM in every page's imagePrompt - never paraphrase, never invent new props or outfits mid-book.
 - Wardrobe follows time of day: one outfit per part of day (e.g. pyjamas only at home in the morning; a daytime outfit once dressed). Never show pyjamas outside or at a day activity.
-- One comfort object only: pick a single toy (the favourite toy above, if given), name it once, and keep that exact name and description on every page it appears. It never changes colour, species or form.
+${storyPlanPersonalRules(config)}
 - Pets obey the setting: a pet stays where it belongs (e.g. the dog stays home during nursery/school hours and greets the child on return). Never place a pet somewhere it could not be.
 - Time-of-day arc: keep lighting and activity chronological across the book (morning -> day -> evening). No bedtime phrasing in morning or daytime scenes.
 - Rhyme & voice: if the narration style or story type calls for rhyme, write in a consistent AABB or ABCB ballad meter with TRUE rhymes only (no near-rhymes), readable aloud without stumbling. Keep one consistent POV (third-person limited on the lead) across every page.
@@ -187,9 +187,9 @@ Good morning, Ivy!"` :
 config.readingLevel === 'Toddler 2–3' ? 
   `- Write ${planRange.min}-${planRange.max} words per page\n- Use simple 2-5 word sentences\n- Repeat key phrases for comfort\n- Focus on basic concepts (colors, animals, actions)\n- Use familiar, concrete words\n- Example: "Big red ball. Ball is round. Ball bounces high. Fun, fun, fun!"` :
 config.readingLevel === 'Early 4–5' ?
-  `- Write ${planRange.min}-${planRange.max} words per page\n- Use simple 3-6 word sentences\n- Include repetitive, rhythmic language\n- Focus on everyday experiences\n- Use descriptive but simple words\n- Example: "The little girl ran fast. She ran to the big tree. The tree had green leaves. Pretty, pretty leaves!"` :
+  `- Write ${planRange.min}-${planRange.max} words per page\n- Use simple 3-6 word sentences\n- Include repetitive, rhythmic language\n- Focus on everyday experiences\n- Use descriptive but simple words\n- Example: "The child ran fast. They ran to the big tree. The tree had green leaves. Pretty, pretty leaves!"` :
 config.readingLevel === 'Primary 6–8' ?
-  `- Write ${planRange.min}-${planRange.max} words per page\n- Use 4-8 word sentences\n- Include basic adjectives and simple dialogue\n- Focus on clear story progression\n- Use slightly more complex vocabulary\n- Example: "Sarah found a beautiful butterfly in the garden. It had bright orange wings with black spots."` :
+  `- Write ${planRange.min}-${planRange.max} words per page\n- Use 4-8 word sentences\n- Include basic adjectives and simple dialogue\n- Focus on clear story progression\n- Use slightly more complex vocabulary\n- Example: "The child spotted a butterfly in the garden. Its orange wings had black spots."` :
   '- Adjust complexity to specified reading level\n- Keep vocabulary and sentence structure appropriate'}
 
 ${STORY_SHAPE_INSTRUCTIONS}

@@ -47,6 +47,7 @@ export interface StoryConfig {
   personal: {
     town?: string;
     favouriteToy?: string;
+    leadPronouns?: 'they' | 'she' | 'he';
     favouriteColour?: string;
     pets?: string;
     dedication?: string;
@@ -197,4 +198,4 @@ export interface PrintOrderResponse {
   checkoutUrl?: string;
   raw?: unknown;
   error?: string;
-}
+  }

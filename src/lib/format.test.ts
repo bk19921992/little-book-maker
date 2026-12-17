@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fallbackFormat, resolveAutoFormat } from './format.ts';
+import { fallbackFormat, previewPageSize, resolveAutoFormat } from './format.ts';
 import type { StoryConfig } from '../types.ts';
 
 const base: StoryConfig = {
@@ -43,4 +43,17 @@ test('auto layout: invalid suggestions fall back to the heuristic, still split',
   const resolved = resolveAutoFormat(base, { pageSize: 'banana', pageLayout: 'overlay', reason: '' });
   assert.equal(resolved.source, 'fallback');
   assert.equal(resolved.pageLayout, 'split');
+});
+
+
+test('auto preview never displays the provisional default before planning; same saved choice survives sign-in', () => {
+  const pending: StoryConfig = { ...base, pageSize: 'A5 portrait' };
+  const saved = {
+    ...pending,
+    scenePlanDraft: { format: { pageSize: '210×210 mm square', pageLayout: 'split', reason: 'Picture book' } },
+  } as StoryConfig;
+  assert.equal(previewPageSize(pending), 'Chosen when the story is planned');
+  assert.equal(previewPageSize(saved), '210×210 mm square (auto)');
+  assert.equal(previewPageSize({ ...pending, pageSize: '210×210 mm square', formatReason: 'Picture book' }), previewPageSize(saved));
+  assert.equal(previewPageSize({ ...saved, formatMode: 'manual' }), 'A5 portrait');
 });
