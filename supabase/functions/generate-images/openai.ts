@@ -1,5 +1,6 @@
 import { MAX_PICTURE_PAGES } from '../_shared/bookLength.ts'
 import { MAX_ATTEMPTS } from './jobs.ts'
+import { NEXT_IMAGE_MODEL, useNextModels } from '../_shared/modelTrial.ts'
 
 // OpenAI image client + request validation for the illustration pipeline.
 // This module has no Deno references so `node --test` can import it directly
@@ -39,7 +40,8 @@ export function attemptsPerImage(imageCount: number): number {
 
 export type EnvGetter = (key: string) => string | undefined
 
-export function resolveImageModel(env: EnvGetter): string {
+export function resolveImageModel(env: EnvGetter, userId?: string): string {
+  if (useNextModels(env, userId)) return NEXT_IMAGE_MODEL
   return env('OPENAI_IMAGE_MODEL') || DEFAULT_IMAGE_MODEL
 }
 
@@ -147,6 +149,7 @@ export async function generateOneImage(
       n: 1,
       size,
       quality,
+      ...(model === NEXT_IMAGE_MODEL ? { complexity: 'medium' } : {}),
       output_format: 'jpeg',
     }),
   })
@@ -193,6 +196,7 @@ export async function editImageWithReference(
   form.append('n', '1')
   form.append('size', size)
   form.append('quality', quality)
+  if (model === NEXT_IMAGE_MODEL) form.append('complexity', 'medium')
   form.append('output_format', 'jpeg')
 
   const response = await fetchImpl('https://api.openai.com/v1/images/edits', {

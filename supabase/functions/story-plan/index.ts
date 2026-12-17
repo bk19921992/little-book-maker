@@ -1,5 +1,6 @@
 import { animalLead } from '../_shared/animalLead.ts'
 import { canonicalCastContext } from '../story-write/bookDraft.ts';
+import { storyModelOptions, TRIAL_STORY_PAGES, useNextModels } from '../_shared/modelTrial.ts';
 import { sceneGateVerdict, sceneLedgerIssues, SCENE_PLAN_INSTRUCTIONS } from '../_shared/sceneLedger.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { AuthError, requireUser, serviceClient, unauthorisedResponse } from "../_shared/auth.ts"
@@ -83,6 +84,11 @@ serve(async (req) => {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
+    }
+
+    const nextModel = useNextModels((key) => Deno.env.get(key), user?.id);
+    if (nextModel && config.lengthPages !== TRIAL_STORY_PAGES) {
+      return new Response(JSON.stringify({ error: 'The model pilot uses exactly six story pages.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     const moderationError = await moderateFreeText({
@@ -226,7 +232,7 @@ Return as JSON with a pages array containing page, wordCount, visualBrief, and i
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4.1',
+        ...storyModelOptions(nextModel),
         messages: [
           {
             role: 'system',

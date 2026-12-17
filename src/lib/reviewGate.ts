@@ -1,5 +1,6 @@
 import type { StoryConfig, StoryPage } from '../types';
 import { imageConfig, pickReferenceImage, type ImageConfig } from './imageRequest.ts';
+import { sceneWardrobe } from '../../supabase/functions/_shared/sceneLedger.ts';
 
 // Pre-checkout gate for illustrations the QA reviewer could not check when
 // they were made (it was unavailable, so they are marked 'unreviewed'). They
@@ -27,7 +28,14 @@ export async function recheckUnreviewedImages(api: ReviewApi, config: StoryConfi
   const pages = config.pages || [];
   const targets = [
     ...pages.filter((p) => p.imageUrl && p.imageReview === 'unreviewed' && !p.imageLocked)
-      .map((p) => ({ label: `page:${p.page}`, url: p.imageUrl!, brief: `page ${p.page} illustration`, reference: pickReferenceImage(pages.filter((q) => q.imageReview !== 'unreviewed'), p.page) })),
+      .map((p) => {
+        const wardrobe = sceneWardrobe(config.outline?.sceneLedger, p.page);
+        return {
+          label: `page:${p.page}`, url: p.imageUrl!,
+          brief: [`Page ${p.page} illustration`, ...wardrobe.map(description => `Scene wardrobe: ${description}`), `Page text: ${p.text}`].join('\n'),
+          reference: pickReferenceImage(pages.filter((q) => q.imageReview !== 'unreviewed'), p.page),
+        };
+      }),
     ...(config.coverImageUrl && config.coverImageReview === 'unreviewed'
       ? [{ label: 'cover', url: config.coverImageUrl, brief: 'front cover illustration', reference: pickReferenceImage(pages.filter((q) => q.imageReview !== 'unreviewed'), -1) }]
       : []),

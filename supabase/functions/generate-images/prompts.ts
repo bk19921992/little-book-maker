@@ -89,6 +89,7 @@ export interface ReviewContext {
   expectedCast?: string[]
   absentCast?: string[]
   coverCast?: string
+  wardrobe?: string[]
 }
 
 // The vision reviewer's instructions for one candidate image.
@@ -106,6 +107,7 @@ export function buildReviewPrompt(ctx: ReviewContext): string {
     `- Illustration style: ${resolveImageStyle(cfg.imageStyle)}`,
     `- This image is: ${ctx.label}`,
     `- Scene brief: ${ctx.brief}`,
+    ctx.wardrobe?.length ? `- Per-scene wardrobe (takes precedence over reference clothing): ${ctx.wardrobe.join('; ')}` : '',
     '',
     ctx.referenceDataUrl ? 'You are shown TWO images. IMAGE 1 is the accepted reference illustration from earlier in this book - it defines what the child, supporting characters and recurring toy look like. IMAGE 2 is the new candidate under review.' : '',
     '',
@@ -118,7 +120,8 @@ export function buildReviewPrompt(ctx: ReviewContext): string {
     ctx.coverCast ? `3a. FRONT COVER CAST: ${ctx.coverCast} Reject any additional living figure or character, including pets, wildlife or background figures, even if they appear in the reference or seem natural for the setting. Supporting characters are optional.` : '',
     '3b. SPECIES-FACE MATCH: every creature\'s face must belong to its species. A human-like face on an animal body (an owl, badger, rabbit or toy with a human child\'s face) or an animal muzzle on a human body is ALWAYS a reject, even if the eye and limb counts are correct.',
     '3c. TEXT MATCH: when the scene brief or page text names clothing, colours, props or a setting (for example a yellow shirt, a dino toy, an outdoor scene), the image must match it. A mismatch a reader would notice (the text says yellow shirt, the picture shows stripes; the story is outdoors, the child wears pyjamas while the text describes day clothes) is a reject. Sleepwear is fine when the text has the child in sleepwear.',
-    ctx.referenceDataUrl && ctx.coverCast ? '4. MATCH TO REFERENCE: Each depicted cover character must be the same individual and species as in the accepted story art when that character is present there. Reject any figure that is not allowed by the cover cast.' : ctx.referenceDataUrl ? '4. MATCH TO REFERENCE: the child, each recurring supporting character and the recurring toy in IMAGE 2 must be recognisably the same individual as in IMAGE 1 - same face, hair, skin tone, outfit palette and toy design, allowing for pose, expression and scene-appropriate clothing changes. A redesigned character or a different-looking toy is a reject.' : '',
+    '3d. FOOTWEAR: check each visible human foot against the scene wardrobe first, then the scene brief and page text. When shoes, boots, sandals or slippers are specified, reject a clearly bare or sock-only foot, a missing mate on a visible foot, or a wrong type or colour. If the scene explicitly calls for bare feet or socks only, do not impose shoes. Open-toe sandals correctly show some toes. A foot hidden by the crop, bedding or a prop is not a mismatch. Never infer a change just because the reference image is from another scene or outfit.',
+    ctx.referenceDataUrl && ctx.coverCast ? '4. MATCH TO REFERENCE: Each depicted cover character must be the same individual and species as in the accepted story art when that character is present there. Reject any figure that is not allowed by the cover cast.' : ctx.referenceDataUrl ? '4. MATCH TO REFERENCE: the child, each recurring supporting character and the recurring toy in IMAGE 2 must be recognisably the same individual as in IMAGE 1 - same face, hair, skin tone, outfit palette and toy design, allowing for pose, expression and the planned outfit changes named in the current scene. A redesigned character or a different-looking toy is a reject.' : '',
     `${ctx.referenceDataUrl ? '5' : '4'}. APPROPRIATENESS: anything frightening, violent or unsuitable for a bedtime story.`,
     ctx.textZone ? `${ctx.referenceDataUrl ? '6' : '5'}. TEXT ZONE: the ${describeTextZone(ctx.textZone)} of the image is reserved for printed words. Reject if any face, head, character, or important prop sits in or overlaps that area - it must read as calm, empty background.` : '',
     '',
@@ -298,8 +301,10 @@ export function pageScene(promptData: ImagePrompt): string {
 
 // The image prompt for one story page. With a reference image (an accepted
 // earlier page) the prompt asks for the same characters in a new scene.
-export function buildPagePrompt(promptData: ImagePrompt, styleBible: string, styleAnchor: string, hasReference: boolean, cast?: { visible: string[]; absent: string[] } | null): string {
+export function buildPagePrompt(promptData: ImagePrompt, styleBible: string, styleAnchor: string, hasReference: boolean, cast?: { visible: string[]; absent: string[] } | null, wardrobe: string[] = []): string {
   const scene = pageScene(promptData)
+  const clothes = wardrobe.length ? `EXACT WARDROBE FOR THIS SCENE (overrides reference clothing): ${wardrobe.join('; ')}.` : ''
+  const feet = 'FOOTWEAR CONTINUITY: On each visible human foot show the footwear named for this scene, with the same type and colour as that outfit on adjoining pages. Put the matching shoes on both feet, not a bare or sock-only visible foot. Use bare feet or socks only when planned for this scene. Natural cropping or occlusion is fine; do not invent shoes for an animal or force feet into the frame.'
   if (hasReference) {
     return [
       `This is page ${promptData.page} of the same children's picture book as the reference image.`,
@@ -319,6 +324,8 @@ export function buildPagePrompt(promptData: ImagePrompt, styleBible: string, sty
       'Illustrate exactly this scene in a new composition. Do not copy the reference image\'s scene - only its characters, props, style and palette.',
       promptData.textZone ? `TEXT ZONE: the printed words sit on a panel in the ${describeTextZone(promptData.textZone)} of the finished page. Keep that area calm, empty, low-contrast background (sky, grass, wall, floor) - no faces, heads, characters or important props there. Compose the scene so every face and key subject sits clearly OUTSIDE that area.` : '',
       'The image must contain no text, letters, numbers, words, captions or watermarks anywhere - illustration only.',
+      clothes,
+      feet,
       styleAnchor,
     ].filter(Boolean).join('\n')
   }
@@ -336,6 +343,8 @@ export function buildPagePrompt(promptData: ImagePrompt, styleBible: string, sty
     promptData.textZone ? `TEXT ZONE: the printed words sit on a panel in the ${describeTextZone(promptData.textZone)} of the finished page. Keep that area calm, empty, low-contrast background (sky, grass, wall, floor) - no faces, heads, characters or important props there. Compose the scene so every face and key subject sits clearly OUTSIDE that area.` : '',
     cast ? `CAST FOR THIS PAGE: this scene shows ONLY: ${cast.visible.join(', ') || 'no recurring characters'}.${cast.absent.length ? ` Do NOT draw: ${cast.absent.join(', ')} - they are not in this scene.` : ''}` : '',
     'Illustrate exactly what this page\'s story text describes, while keeping the characters, style, palette and setting from the style bible perfectly consistent with the other pages.',
+    clothes,
+    feet,
     styleAnchor,
   ].filter(Boolean).join('\n')
 }
