@@ -1,0 +1,49 @@
+name: Deploy Supabase functions
+
+# Run by hand from the Actions tab (or `gh api .../dispatches`). Deploys only
+# the functions named, from the branch chosen, to production. Needs the repo
+# secret SUPABASE_ACCESS_TOKEN (supabase.com/dashboard/account/tokens).
+# verify_jwt for each function comes from supabase/config.toml.
+on:
+  workflow_dispatch:
+    inputs:
+      functions:
+        description: "Space-separated function names, e.g. story-plan story-write generate-images"
+        required: true
+        type: string
+
+concurrency:
+  group: deploy-supabase-functions
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: njzndvftkdasbmsgspwp
+      FUNCTIONS: ${{ inputs.functions }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Deploy
+        run: |
+          for fn in $FUNCTIONS; do
+            if [ ! -f "supabase/functions/$fn/index.ts" ]; then
+              echo "Unknown function: $fn"; exit 1
+            fi
+          done
+          for fn in $FUNCTIONS; do
+            echo "Deploying $fn"
+            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" --use-api
+          done
+      - name: Deployed versions
+        run: supabase functions list --project-ref "$PROJECT_REF"
