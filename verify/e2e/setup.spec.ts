@@ -7,6 +7,7 @@ test('guest setup works at phone width, including keyboard focus and draft choic
   const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await expect(page.getByRole('heading', { level: 1, name: /Little books/ })).toBeVisible();
   await expect(page.getByText('First book free.')).toBeVisible();
+  await expect(page.getByText('Printed orders aren’t available yet.')).toBeVisible();
   await noOverflow();
   await page.getByRole('link', { name: 'Make my book' }).click();
   await expect(page.getByRole('heading', { name: 'What story shall we tell?' })).toBeFocused();
@@ -45,4 +46,55 @@ test('guest setup works at phone width, including keyboard focus and draft choic
   await expect(page.getByText('Rowan', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => Reflect.get(window, '__calls') || [])).toEqual([]);
   await noOverflow();
+});
+
+
+test('return from Create preserves the step and reveals custom values', async ({ page }) => {
+  await page.addInitScript(() => Object.assign(window, { __makeGuest: true }));
+  await page.goto('/app');
+  await page.getByRole('button', { name: 'Custom story type' }).click();
+  await page.getByRole('textbox', { name: 'Describe your story type' }).fill('First bicycle ride');
+  await page.getByRole('button', { name: 'Custom setting' }).click();
+  await page.getByRole('textbox', { name: 'Describe your story setting' }).fill('Canal towpath');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: /^Friendly dog/ }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Custom theme' }).click();
+  await page.getByRole('textbox', { name: 'Describe your colour theme and mood' }).fill('Copper and mist');
+  await page.getByRole('button', { name: 'Create My Story' }).click();
+  await expect(page.getByRole('heading', { name: 'Generate Your Story' })).toBeVisible();
+  await page.getByRole('button', { name: /back to setup/i }).click();
+  await expect(page.getByRole('heading', { name: 'Give it a look of its own' })).toBeFocused();
+  await expect(page.getByRole('textbox', { name: 'Describe your colour theme and mood' })).toHaveValue('Copper and mist');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Describe your story type' })).toHaveValue('First bicycle ride');
+  await expect(page.getByRole('textbox', { name: 'Describe your story setting' })).toHaveValue('Canal towpath');
+});
+
+
+test('cast Continue does not duplicate already-added names or characters', async ({ page }) => {
+  await page.addInitScript(() => Object.assign(window, { __makeGuest: true }));
+  await page.goto('/app');
+  await page.getByRole('button', { name: /^Adventure / }).click();
+  await page.getByRole('button', { name: /^Library corner/ }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  for (const [field, add, value] of [
+    ['Child name', 'Add child', 'Rowan'], ['Custom character', 'Add character', 'Pip the pup'],
+  ]) {
+    const input = page.getByRole('textbox', { name: field, exact: true });
+    await input.fill(value);
+    await page.getByRole('button', { name: add, exact: true }).click();
+    await input.fill(` ${value} `);
+  }
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Remove Rowan', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Remove Pip the pup', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('textbox', { name: 'Child name' })).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Custom character' })).toHaveValue('');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: /^Calm pastels/ }).click();
+  await page.getByRole('button', { name: 'Create My Story' }).click();
+  await expect(page.getByText('Rowan', { exact: true })).toBeVisible();
 });
