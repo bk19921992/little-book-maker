@@ -46,5 +46,5 @@ test('phone setup keeps its action visible and leaves room for keyboard focus', 
   await aboveActions(focus, create);
   await expect(create).toBeInViewport({ ratio: 1 });
   await create.click();
-  await expect(page.getByRole('heading', { name: 'Generate Your Story' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bring your story to life' })).toBeVisible();
 });

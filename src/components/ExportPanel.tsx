@@ -380,7 +380,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
               </Button>
             </div>
           </div>
-          {config.coverImageUrl && <img className="export-cover" src={config.coverImageUrl} alt="Book cover illustration" />}
+          {config.coverImageUrl && <img className="export-cover" referrerPolicy="no-referrer" src={config.coverImageUrl} alt="Book cover illustration" />}
         </CardContent>
       </Card>
 
@@ -389,27 +389,23 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
           Create Another Story
         </Button>
 
-      {/* Story Summary */}
+      {/* Book details */}
       <Card className="story-card">
         <CardHeader>
-          <CardTitle>Story Summary</CardTitle>
+          <CardTitle>Book details</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="space-y-1">
-              <div className="text-sm font-medium">Title</div>
-              <div className="text-sm text-muted-foreground break-words">{storyTitle}</div>
-            </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             <div className="space-y-1">
               <div className="text-sm font-medium">Pages</div>
               <div className="text-sm text-muted-foreground">{config.lengthPages} pages</div>
             </div>
             <div className="space-y-1">
-              <div className="text-sm font-medium">Page Size</div>
+              <div className="text-sm font-medium">Page size</div>
               <div className="text-sm text-muted-foreground">{config.pageSize}</div>
             </div>
             <div className="space-y-1">
-              <div className="text-sm font-medium">Reading Level</div>
+              <div className="text-sm font-medium">Reading level</div>
               <div className="text-sm text-muted-foreground">{config.readingLevel}</div>
             </div>
           </div>

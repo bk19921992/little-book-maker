@@ -167,6 +167,9 @@ test('scene-valid saved book: regenerate, continuity review, free export', async
   // Export step: pre-checkout gates pass, free first export, PDFs issued.
   await exportButton.click();
   await expect(page.getByRole('heading', { name: 'Download your book' })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(page.getByRole('button', { name: 'Prepare PDF' })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.getByRole('button', { name: 'Prepare PDF' }).click();
   await expect(page.getByText('Your first book is free.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();

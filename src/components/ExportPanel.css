@@ -1,7 +1,7 @@
 .export-page { color: var(--studio-ink); overflow-wrap: anywhere; }
 .export-print-note { color: var(--studio-rust); font-size: .94rem; }
 .export-page .export-card { background: #fffdf8; border-color: var(--studio-line); box-shadow: none; }
-.export-card h3 { font: bold 1.5rem/1.15 Georgia, serif; }
+.export-card h2 { font: bold 1.5rem/1.15 Georgia, serif; }
 .export-cover { width: 100%; max-height: 38svh; object-fit: contain; }
 .export-actions, .export-download-actions { flex-wrap: wrap; }
 .export-download-actions [hidden] { display: none; }
@@ -17,5 +17,5 @@
   .export-page .export-card > div + div { padding-top: 0; }
   .export-actions { flex-direction: column-reverse; }
   .export-download-actions, .export-download-actions button { width: 100%; }
-  .export-page .export-card h3 { font-size: 1.2rem; }
+  .export-page .export-card h2 { font-size: 1.2rem; }
 }
