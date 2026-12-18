@@ -64,7 +64,15 @@ export const PageEditor: React.FC<PageEditorProps> = ({
   const pagePicker = useRef<HTMLSelectElement>(null);
   const goToPage = (page: number) => {
     setSelectedPage(page);
-    pagePicker.current?.focus();
+    pagePicker.current?.focus({ preventScroll: true });
+    pagePicker.current?.scrollIntoView({ block: 'nearest' });
+  };
+  const turnPage = (direction: -1 | 1) => {
+    const next = selectedIndex + direction;
+    if (next < 0 || next >= pages.length) return;
+    const nextPage = pages[next].page;
+    if (next === 0 || next === pages.length - 1) goToPage(nextPage);
+    else setSelectedPage(nextPage);
   };
   const targets = wordCountTargets(config.readingLevel, config.pageSize);
   const currentTextStatus = currentPage ? getPageTextStatus(currentPage.text, config.readingLevel, config.pageSize) : null;
@@ -243,7 +251,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
           <>
             <nav aria-label="Edit a page" className="make-editor-turn">
               <Button type="button" variant="outline" size="icon" aria-label="Previous page" disabled={selectedIndex === 0}
-                onClick={() => setSelectedPage(pages[selectedIndex - 1].page)}><ChevronLeft aria-hidden="true" /></Button>
+                onClick={() => turnPage(-1)}><ChevronLeft aria-hidden="true" /></Button>
               <label className="make-editor-picker">
                 <span className="sr-only">Page to edit</span>
                 <select ref={pagePicker} value={currentPage.page} onChange={event => setSelectedPage(Number(event.target.value))}>
@@ -255,7 +263,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                 </select>
               </label>
               <Button type="button" variant="outline" size="icon" aria-label="Next page" disabled={selectedIndex === pages.length - 1}
-                onClick={() => setSelectedPage(pages[selectedIndex + 1].page)}><ChevronRight aria-hidden="true" /></Button>
+                onClick={() => turnPage(1)}><ChevronRight aria-hidden="true" /></Button>
               <p className="make-editor-pagination" aria-live="polite">Page {selectedIndex + 1} of {pages.length}</p>
             </nav>
             <div className="make-working-spread">
