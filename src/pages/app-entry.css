@@ -267,6 +267,7 @@ html:root {
 .make-editor-picker select {
   display: block; width: 100%; min-height: 44px; min-width: 0; border: 1px solid #cfc0a8;
   border-radius: .35rem; padding: .4rem .55rem; background: #fffdf7; color: #202e28; font-weight: 750;
+  scroll-margin-block-start: 6.75rem;
 }
 .make-editor-picker select:focus-visible { outline: 2px solid #fffdf7; outline-offset: 2px; }
 .make-editor-pagination { grid-column: 1 / -1; color: #f2ead9; font-size: .8rem; text-align: center; font-variant-numeric: tabular-nums; }
@@ -308,7 +309,11 @@ html:root {
   .make-read-with-art { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .make-read-with-art .make-read-words { border-inline-start: 1px solid #ded0b7; margin: 0; align-content: center; }
 }
+@media (min-width: 640px) and (max-width: 1023px) {
+  .make-studio[data-signed-in="true"] .make-editor-picker select { scroll-margin-block-start: 9.5rem; }
+}
 @media (max-width: 639px) {
+  .make-editor-picker select { scroll-margin-block-start: 1rem; }
   .make-working-spread { grid-template-columns: minmax(0, 1fr); }
   .make-working-words { border-inline-start: 0; border-top: 1px solid #ded0b7; background: #fffdf7; }
   .make-working-leaf textarea.make-working-manuscript { font-size: 1.13rem; }
