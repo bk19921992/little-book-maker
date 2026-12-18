@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import './setup-form.css';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -53,6 +54,8 @@ export const SetupForm: React.FC<SetupFormProps> = ({
   const [chapter, setChapter] = useState(returningFromCreate ? SETUP_CHAPTERS.length - 1 : 0);
   const [showChapterErrors, setShowChapterErrors] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const chapterError = useRef<HTMLParagraphElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
   const chapterErrors = missingChoices.filter(({ field }) => chapter === 0
     ? field === 'storyType' || field === 'setting'
     : chapter === 1 && field === 'characters' && !newCharacter.trim());
@@ -60,6 +63,10 @@ export const SetupForm: React.FC<SetupFormProps> = ({
   const moveChapter = (next: number) => {
     if (next > chapter && chapterErrors.length) {
       setShowChapterErrors(true);
+      requestAnimationFrame(() => {
+        chapterError.current?.focus({ preventScroll: true });
+        chapterError.current?.scrollIntoView({ block: 'start' });
+      });
       return;
     }
     if (chapter === 1 && next > chapter) flushPendingCast();
@@ -146,8 +153,19 @@ export const SetupForm: React.FC<SetupFormProps> = ({
     }
   };
 
+  const revealFocusedControl = (event: React.FocusEvent<HTMLElement>) => {
+    const control = event.target;
+    const bar = actions.current;
+    if (!bar || bar.contains(control) || getComputedStyle(bar).position !== 'sticky') return;
+    requestAnimationFrame(() => {
+      if (document.activeElement !== control) return;
+      const overlap = control.getBoundingClientRect().bottom - bar.getBoundingClientRect().top + 8;
+      if (overlap > 0) window.scrollBy({ top: overlap, behavior: 'instant' });
+    });
+  };
+
   return (
-    <section id="make-setup" aria-labelledby="make-setup-title" className="make-setup">
+    <section id="make-setup" aria-labelledby="make-setup-title" className="make-setup" onFocus={revealFocusedControl}>
       <header className="make-setup-heading">
         <p className="make-kicker">Set up your book · {chapter + 1} of {SETUP_CHAPTERS.length}</p>
         <h2 ref={heading} tabIndex={-1} id="make-setup-title">{SETUP_CHAPTERS[chapter].title}</h2>
@@ -161,13 +179,16 @@ export const SetupForm: React.FC<SetupFormProps> = ({
           ))}
         </ol>
       </header>
+      {showChapterErrors && chapterErrors.length > 0 && (
+        <p ref={chapterError} tabIndex={-1} role="alert" className="make-setup-error">{chapterErrors.map(({ message }) => message).join('. ')}.</p>
+      )}
       <div className="make-chapter" hidden={chapter !== 0}>
         {/* Story Type */}
         <Card id="story-type" className="story-card scroll-mt-44">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BookOpen className="w-5 h-5 text-primary" />
-              Story Type <span className="text-xs font-normal text-muted-foreground">Required</span>
+              Story type <span className="text-xs font-normal text-muted-foreground">Required</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -183,7 +204,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
                   <span className="make-genre-icon" aria-hidden="true">{STORY_GLYPHS[index % STORY_GLYPHS.length]}</span>
                   {config.storyType === preset.name && <Check className="make-choice-check" aria-hidden="true" />}
                   <span className="make-choice-title w-full text-left break-words">{preset.name}</span>
-                  <span className="text-xs leading-snug w-full text-left break-words hyphens-auto">
+                  <span className="make-preset-description text-xs leading-snug w-full text-left break-words hyphens-auto">
                     {preset.description}
                   </span>
                 </Button>
@@ -226,9 +247,9 @@ export const SetupForm: React.FC<SetupFormProps> = ({
                   aria-pressed={config.setting === preset.name}
                   className="make-choice-tile h-auto p-3 text-left flex-col items-start justify-start min-h-[80px] max-w-full whitespace-normal text-xs"
                 >
-                  <span className="font-medium text-xs leading-tight w-full text-left break-words">{preset.name}{config.setting === preset.name && <Check className="make-inline-check" aria-hidden="true" />}</span>
-                  <span className="text-xs opacity-70 mt-1 leading-relaxed w-full text-left break-words hyphens-auto">
-                    {preset.description}
+                  <span className="font-medium text-xs leading-tight w-full text-left break-words">{preset.name === 'Cozy bedroom' ? 'Cosy bedroom' : preset.name}{config.setting === preset.name && <Check className="make-inline-check" aria-hidden="true" />}</span>
+                  <span className="make-preset-description text-xs opacity-70 mt-1 leading-relaxed w-full text-left break-words hyphens-auto">
+                    {preset.description.replace('Backyard', 'Garden')}
                   </span>
                 </Button>
               ))}
@@ -270,7 +291,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
                 size="sm"
               >
                 <span className="font-medium text-sm leading-tight break-words w-full text-left">{preset.name}{config.characters.includes(preset.name) && <Check className="make-inline-check" aria-hidden="true" />}</span>
-                <span className="text-xs opacity-70 mt-1 leading-relaxed break-words w-full text-left hyphens-auto">
+                <span className="make-preset-description text-xs opacity-70 mt-1 leading-relaxed break-words w-full text-left hyphens-auto">
                   {preset.description}
                 </span>
               </Button>
@@ -307,12 +328,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
           ) : (
             <div className="space-y-1 rounded-lg border border-dashed p-3">
               <p className="text-xs text-muted-foreground">
-                Optional: add a photo of a character (your child, a pet, a family member) and the
-                illustrations will take their likeness. Photos are private to your account, are used
-                only to illustrate your books, and are never shared or made public.
-              </p>
-              <p className="text-xs text-muted-foreground">
-                You can add photos once your free account is created, before your book is made.
+                Optional character photos can be added after you create an account.
               </p>
             </div>
           ))}
@@ -324,12 +340,12 @@ export const SetupForm: React.FC<SetupFormProps> = ({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Users className="w-5 h-5 text-primary" />
-              Children's Names <span className="text-xs font-normal text-muted-foreground">Optional</span>
+              Children's names <span className="text-xs font-normal text-muted-foreground">Optional</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              The first name stars in the story and on the cover. Add a second name for a sibling or friend to join in.
+              Leave this blank or add names for children you’d like to include.
             </p>
             <div className="flex gap-2">
               <Input
@@ -377,7 +393,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Palette className="w-5 h-5 text-primary" />
-              Colour Theme <span className="text-xs font-normal text-muted-foreground">Required</span>
+              Colour theme <span className="text-xs font-normal text-muted-foreground">Required</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -402,7 +418,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="make-choice-title">{preset.name}{config.themePreset === preset.name && <Check className="make-inline-check" aria-hidden="true" />}</div>
-                      <div className="text-xs">{preset.description}</div>
+                      <div className="make-preset-description text-xs">{preset.description.replace(/\bcolors\b/g, 'colours')}</div>
                     </div>
                   </div>
                 </Button>
@@ -441,7 +457,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-2">
-              <Label>Reading Level</Label>
+              <Label>Reading level</Label>
               <Select
                 value={config.readingLevel}
                 onValueChange={(value: ReadingLevel) => onConfigChange({ readingLevel: value })}
@@ -487,7 +503,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
               </div>
             )}
             <div className="space-y-2" hidden={CHAPTER_BOOKS_ENABLED && config.bookType === 'chaptered'}>
-              <Label>Story Length: {config.lengthPages} pages</Label>
+              <Label>Story length: {config.lengthPages} pages</Label>
               <Slider aria-label="Story length in pages"
                 value={[config.lengthPages]}
                 onValueChange={([value]) => onConfigChange({ lengthPages: value })}
@@ -501,11 +517,11 @@ export const SetupForm: React.FC<SetupFormProps> = ({
                 <span>20 pages</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                6-8 pages is a short bedtime read. 12 or more makes a fuller book.
+                6–8 pages is a short bedtime read. 12 or more makes a fuller book.
               </p>
             </div>
             <div className="space-y-2">
-              <Label>Picture Style</Label>
+              <Label>Picture style</Label>
               <Select
                 value={typeof config.imageStyle === 'string' ? config.imageStyle : 'Picture-book'}
                 onValueChange={(value) => onConfigChange({ imageStyle: value as StoryConfig['imageStyle'] })}
@@ -531,10 +547,10 @@ export const SetupForm: React.FC<SetupFormProps> = ({
         {/* Personal Details */}
         <Card className="story-card">
           <CardHeader>
-            <CardTitle>Personal Touches</CardTitle>
+            <CardTitle>Personal touches</CardTitle>
           </CardHeader>
           <p className="text-sm text-muted-foreground px-6 -mt-2">
-            We weave these into the story and the pictures. All optional.
+            Add details you’d like to include in the book. All optional.
           </p>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -549,7 +565,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="make-toy">Favourite Toy</Label>
+                <Label htmlFor="make-toy">Favourite toy</Label>
                 <Input
                   id="make-toy" placeholder="teddy bear"
                   maxLength={80}
@@ -560,7 +576,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="make-colour">Favourite Colour</Label>
+                <Label htmlFor="make-colour">Favourite colour</Label>
                 <Input
                   id="make-colour" placeholder="blue"
                   value={config.personal.favouriteColour || ''}
@@ -573,7 +589,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
                 <Label htmlFor="pet-description">Describe your pet (optional)</Label>
                 <Input
                   id="pet-description"
-                  placeholder="Milo, a black Labrador"
+                  placeholder="A black Labrador"
                   aria-describedby="pet-description-help"
                   value={config.personal.pets || ''}
                   onChange={(e) => onConfigChange({
@@ -581,14 +597,14 @@ export const SetupForm: React.FC<SetupFormProps> = ({
                   })}
                 />
                 <p id="pet-description-help" className="text-xs text-muted-foreground">
-                  Add the name, kind or breed, and colour so your pet looks the same throughout the book.
+                  Include the name, kind or breed, and colour.
                 </p>
               </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="make-dedication">Dedication (optional)</Label>
               <Textarea
-                id="make-dedication" placeholder="For my wonderful daughter Emma..."
+                id="make-dedication" placeholder="With love, always"
                 value={config.personal.dedication || ''}
                 onChange={(e) => onConfigChange({
                   personal: { ...config.personal, dedication: e.target.value }
@@ -626,7 +642,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Narration Style</Label>
+              <Label>Narration style</Label>
               <Select
                 value={config.narrationStyle}
                 onValueChange={(value: StoryConfig['narrationStyle']) => onConfigChange({ narrationStyle: value })}
@@ -643,7 +659,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Educational Focus</Label>
+              <Label>Educational focus</Label>
               <Select
                 value={config.educationalFocus}
                 onValueChange={(value: StoryConfig['educationalFocus']) => onConfigChange({ educationalFocus: value })}
@@ -668,11 +684,6 @@ export const SetupForm: React.FC<SetupFormProps> = ({
       </Card>
 
         </details>
-      {/* Content Safety reassurance */}
-      <p className="text-center text-sm text-muted-foreground">
-        Every story is gentle and age-appropriate - no violence, scares or upsetting themes.
-      </p>
-
       <div id="setup-readiness" role="status" aria-live="polite" aria-atomic="true" className="rounded-xl border bg-background p-4 text-sm">
         {missingChoices.length > 0 ? (
           <>
@@ -696,35 +707,28 @@ export const SetupForm: React.FC<SetupFormProps> = ({
       {MAINTENANCE_CREDITS_PAUSED && (
         <p role="status" className="rounded-xl border bg-muted/50 p-4 text-sm text-center">{MAINTENANCE_NOTICE}</p>
       )}
-      <div className="make-setup-actions">
-        <Button type="button" variant="outline" onClick={() => moveChapter(chapter - 1)}>
+      </div>
+      <div ref={actions} className="make-setup-actions">
+        {chapter > 0 && <Button type="button" variant="outline" onClick={() => moveChapter(chapter - 1)}>
           <ArrowLeft aria-hidden="true" /> Back
-        </Button>
-        <Button
-          onClick={handleCreate}
-          disabled={!canProceed || MAINTENANCE_CREDITS_PAUSED}
-          aria-describedby="setup-readiness"
-          size="lg"
-          className="px-4 sm:px-8 py-3 text-base sm:text-lg font-medium w-full sm:w-auto"
-        >
-          Create My Story
-          <ArrowRight aria-hidden="true" />
-        </Button>
-      </div>
-      </div>
-      {chapter < 2 && (
-        <div className="make-setup-actions">
-          {chapter > 0 && <Button type="button" variant="outline" onClick={() => moveChapter(chapter - 1)}>
-            <ArrowLeft aria-hidden="true" /> Back
-          </Button>}
-          {showChapterErrors && chapterErrors.length > 0 && (
-            <p role="alert" className="make-setup-error">{chapterErrors.map(({ message }) => message).join('. ')}.</p>
-          )}
+        </Button>}
+        {chapter < 2 ? (
           <Button type="button" onClick={() => moveChapter(chapter + 1)} size="lg" className="ml-auto">
             Continue <ArrowRight aria-hidden="true" />
           </Button>
-        </div>
-      )}
+        ) : (
+          <Button
+            type="button"
+            onClick={handleCreate}
+            disabled={!canProceed || MAINTENANCE_CREDITS_PAUSED}
+            aria-describedby="setup-readiness"
+            size="lg"
+            className="ml-auto px-4 sm:px-8 text-base sm:text-lg"
+          >
+            Create My Story <ArrowRight aria-hidden="true" />
+          </Button>
+        )}
+      </div>
     </section>
   );
 };

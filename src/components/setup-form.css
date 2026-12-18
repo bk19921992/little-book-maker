@@ -1,0 +1,45 @@
+.make-setup .make-setup-error {
+  margin-block: 0 1rem;
+  padding: .65rem .85rem;
+  border: 1px solid var(--studio-rust);
+  border-radius: .5rem;
+  scroll-margin-block-start: 11rem;
+}
+@media (max-width: 639px) {
+  .make-setup .make-setup-error { scroll-margin-block-start: 1rem; }
+
+  .make-setup .make-genre-grid,
+  .make-setup .make-option-grid,
+  .make-setup .make-palette-grid { gap: .4rem; }
+
+  .make-setup .make-genre-tile,
+  .make-setup .make-option-grid .make-choice-tile {
+    min-height: 44px;
+    padding: .45rem .55rem;
+    justify-content: center;
+  }
+  .make-setup .make-genre-tile { padding-inline-end: 1.75rem; }
+  .make-setup .make-genre-icon { display: none; }
+  .make-setup .make-choice-check { width: 1rem; height: 1rem; right: .45rem; top: calc(50% - .5rem); }
+  .make-setup .make-preset-description {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .make-setup .make-setup-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    flex-wrap: nowrap;
+    padding-block: .5rem max(.5rem, env(safe-area-inset-bottom));
+    background: var(--studio-paper);
+    box-shadow: 0 -.35rem .65rem var(--studio-paper);
+  }
+  .make-setup .make-setup-actions > button:last-child { flex: 1 1 auto; }
+}
