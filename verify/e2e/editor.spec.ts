@@ -450,7 +450,7 @@ test('guided repair: slug-collision names refused; saved ledger survives reload'
 });
 
 
-for (const width of [320, 650]) {
+for (const width of [320, 375, 650, 1280]) {
   test(`working edition: page jump, reading mode and return remain usable on a 24-page book at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 640 });
     await page.addInitScript(({ cfg }) => Object.assign(window, { __bookRows: [{
@@ -479,14 +479,16 @@ for (const width of [320, 650]) {
     await expect(select).toHaveValue('1');
     await select.selectOption('23');
     await next.focus();
-    if (width === 650) await select.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 30));
+    await select.evaluate((el, top) => window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: 'instant' }), width >= 650 ? 30 : -45);
     await page.keyboard.press('Enter');
     await expect(select).toBeFocused();
-    if (width === 650) {
-      const masthead = await page.getByRole('banner').boundingBox();
-      const picker = await select.boundingBox();
-      expect(picker!.y).toBeGreaterThanOrEqual(masthead!.y + masthead!.height);
-    }
+    await expect.poll(async () => select.evaluate(el => {
+      const masthead = document.querySelector('.make-masthead')!;
+      const top = getComputedStyle(masthead).position === 'sticky'
+        ? Math.max(0, masthead.getBoundingClientRect().bottom) : 0;
+      const rect = el.getBoundingClientRect();
+      return rect.top >= top && rect.bottom <= window.innerHeight;
+    })).toBe(true);
     await expect(page.getByLabel('Words on page 24')).toHaveValue(/Page 24 proof/);
     await expect(page.getByRole('img', { name: 'Illustration for page 24' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
@@ -497,6 +499,17 @@ for (const width of [320, 650]) {
     await expect(reader.getByText(/Page 23 proof/)).toBeVisible();
     await reader.getByRole('button', { name: 'Next page' }).click();
     await expect(reader.getByText(/Page 24 proof/)).toBeVisible();
+    const readerPrevious = reader.getByRole('button', { name: 'Previous', exact: true });
+    await readerPrevious.focus();
+    for (let i = 0; i < 23; i++) await page.keyboard.press('ArrowLeft');
+    await expect(reader.getByText('Page 1 of 24', { exact: true })).toBeVisible();
+    const readerNext = reader.getByRole('button', { name: 'Next page' });
+    await expect(readerNext).toBeFocused();
+    await page.keyboard.press('Enter');
+    await readerPrevious.focus();
+    await page.keyboard.press('Enter');
+    await expect(reader.getByText('Page 1 of 24', { exact: true })).toBeVisible();
+    await expect(readerNext).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(reader).toHaveCount(0);
     await expect(select).toHaveValue('23');
