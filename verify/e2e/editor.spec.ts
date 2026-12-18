@@ -480,6 +480,16 @@ for (const width of [320, 375, 650, 1280]) {
       const text = await page.getByLabel('Words on page 1').boundingBox();
       const art = await page.getByRole('img', { name: 'Illustration for page 1' }).boundingBox();
       expect(text!.y + text!.height).toBeLessThan(art!.y);
+      const inspect = page.getByRole('button', { name: 'Inspect page 1 illustration' });
+      await inspect.click();
+      const proof = page.getByRole('dialog', { name: 'Page 1 illustration' });
+      await proof.getByRole('button', { name: 'Zoom in' }).click();
+      const detail = proof.getByRole('region', { name: 'Picture detail' });
+      expect(await detail.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+      await proof.getByRole('button', { name: 'Fit picture' }).click();
+      expect(await detail.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+      await page.keyboard.press('Escape');
+      await expect(inspect).toBeFocused();
     }
     const select = page.getByLabel('Page to edit');
     await expect(select).toHaveValue('1');

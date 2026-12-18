@@ -1,3 +1,4 @@
+import { IllustrationProof } from './IllustrationProof';
 import './page-studio.css';
 import { ScenePlanRepair } from './ScenePlanRepair';
 import { StoryReader } from './StoryReader';
@@ -391,6 +392,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                       <p className="text-muted-foreground">This page will not have an illustration</p>
                     </div>
                   ) : currentPage.imageUrl ? (
+                    <>
                     <div className="make-art-plate">
                       <img
                         src={currentPage.imageUrl}
@@ -398,10 +400,13 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                         className="w-full h-auto object-contain" referrerPolicy="no-referrer"
                       />
                     </div>
+                    <IllustrationProof src={currentPage.imageUrl} label={`Page ${currentPage.page} illustration`}
+                      pending={currentPage.imageReview === 'unreviewed'} />
+                    </>
                   ) : (
                     <div className="text-center p-8 border-2 border-dashed border-muted rounded-lg">
                       <Image className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-                      <p className="text-muted-foreground">Image will be generated</p>
+                      <p className="text-muted-foreground">No illustration yet</p>
                       <Button
                         size="sm"
                         variant="outline"
@@ -486,6 +491,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
             <figcaption className="make-kicker">Cover artwork</figcaption>
             <p>{config.title || 'Your story'}</p>
             <img src={config.coverImageUrl} alt="Current cover illustration" referrerPolicy="no-referrer" />
+            <IllustrationProof src={config.coverImageUrl} label="Cover illustration" pending={config.coverImageReview === 'unreviewed'} />
           </figure>
         )}
       </section>

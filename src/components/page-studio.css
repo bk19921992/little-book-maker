@@ -39,3 +39,23 @@
   .make-editor textarea.make-working-manuscript { min-height: 10rem; }
   .make-reading-title { font-size: 1rem; line-height: 1.25; }
 }
+
+.art-proof-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .75rem; }
+.art-proof-tools p { color: #823024; font-size: .9rem; }
+.art-proof-dialog[role="dialog"] {
+  width: min(96vw, 62rem);
+  max-width: none;
+  height: 94dvh;
+  grid-template: auto auto minmax(0,1fr) auto / minmax(0,1fr);
+  gap: .65rem;
+  padding: 1rem;
+  background: #fcf8f0;
+  color: #202e28;
+  border-radius: .75rem;
+}
+.art-proof-dialog h2 { font: bold 1.4rem/1.2 Georgia, serif; padding-right: 3rem; }
+.art-proof-dialog > button { min-width: 44px; min-height: 44px; }
+.art-proof-dialog > button:last-child { top: .4rem; right: .4rem; display: grid; place-items: center; }
+.art-proof-scroll { overflow: auto; overscroll-behavior: contain; background: #202e28; }
+.art-proof-scroll img { width: 100%; height: 100%; object-fit: contain; }
+.art-proof-scroll[data-zoom=true] img { width: 200%; max-width: none; height: 200%; }
