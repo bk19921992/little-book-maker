@@ -367,3 +367,6 @@ html:root {
   .make-shelf-book { grid-template-columns: 2.75rem minmax(0, 1fr); }
   .make-shelf-spine { min-height: 4rem; }
 }
+.make-shelf-actions button[aria-disabled="true"], .make-shelf-confirm button[aria-disabled="true"] { opacity: .6; }
+.make-shelf-confirm[role="alertdialog"] { width: min(calc(100% - 1.5rem), 30rem); border-radius: .6rem; }
+.make-shelf-confirm button { min-height: 44px; }
