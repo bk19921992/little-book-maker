@@ -99,3 +99,33 @@ test('cast Continue does not duplicate already-added names or characters', async
   await page.getByRole('button', { name: 'Create My Story' }).click();
   await expect(page.getByText('Rowan', { exact: true })).toBeVisible();
 });
+
+test('review links return directly to each setup chapter without starting a job', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => Object.assign(window, { __makeGuest: true }));
+  await page.goto('/app');
+  const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+  await button(/^Adventure /).click();
+  await button(/^Library corner/).click();
+  await button('Continue').click();
+  await button(/^Friendly dog/).click();
+  await button('Continue').click();
+  await button(/^Calm pastels/).click();
+  await button('Create My Story').click();
+  await expect(page.getByRole('region', { name: 'Your choices' })).toContainText('Friendly dog');
+  await button('Edit the idea').click();
+  await expect(page.getByRole('heading', { name: 'What story shall we tell?' })).toBeFocused();
+  await button(/^Bedtime /).click();
+  await button('Continue').click();
+  await button('Continue').click();
+  await button('Create My Story').click();
+  await expect(page.getByRole('region', { name: 'Your choices' })).toContainText('Bedtime');
+  await button('Edit the cast').click();
+  await expect(page.getByRole('heading', { name: 'Who is in the story?' })).toBeFocused();
+  await button('Continue').click();
+  await button('Create My Story').click();
+  await button('Edit the look').click();
+  await expect(page.getByRole('heading', { name: 'Give it a look of its own' })).toBeFocused();
+  await expect(button(/^Calm pastels/)).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => Reflect.get(window, '__calls') ?? [])).toEqual([]);
+});

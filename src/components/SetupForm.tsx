@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import './setup-form.css';
+import type { SetupChapter } from './StoryChoices';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -30,7 +31,7 @@ interface SetupFormProps {
   onNext: () => void;
   canProceed: boolean;
   userId?: string | null;
-  returningFromCreate?: boolean;
+  initialChapter?: SetupChapter;
 }
 
 export const SetupForm: React.FC<SetupFormProps> = ({
@@ -39,7 +40,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
   onNext,
   canProceed,
   userId,
-  returningFromCreate = false,
+  initialChapter = 0,
 }) => {
   const missingChoices = validateStoryConfig(config);
   const choiceTargets: Record<string, { id: string; label: string }> = {
@@ -51,7 +52,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
 
   const [newChild, setNewChild] = useState('');
   const [newCharacter, setNewCharacter] = useState('');
-  const [chapter, setChapter] = useState(returningFromCreate ? SETUP_CHAPTERS.length - 1 : 0);
+  const [chapter, setChapter] = useState<number>(initialChapter);
   const [showChapterErrors, setShowChapterErrors] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const chapterError = useRef<HTMLParagraphElement>(null);

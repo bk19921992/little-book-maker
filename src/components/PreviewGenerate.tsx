@@ -1,3 +1,4 @@
+import { StoryChoices, type SetupChapter } from './StoryChoices';
 import './create.css';
 import {ScenePlanRepair} from './ScenePlanRepair';
 import {sceneLedgerIssues} from '../../supabase/functions/_shared/sceneLedger';
@@ -12,7 +13,7 @@ import { api } from '../api';
 import { pagesNeedingTextFix, validateStoryConfig } from '../lib/validation';
 import { toast } from 'sonner';
 import { saveGuestDraft } from '../state';
-import { andList, coverFallbackNote, previewPageSize, resolveAutoFormat } from '../lib/format';
+import { andList, coverFallbackNote, resolveAutoFormat } from '../lib/format';
 import { imageConfig } from '../lib/imageRequest';
 import { writeResultUpdates } from '../lib/backMatter';
 import { applyJobItems, finishedBookConfig, illustrationTracker, runImageJob } from '../lib/imageJob';
@@ -29,6 +30,7 @@ interface PreviewGenerateProps {
   onConfigChange: (updates: Partial<StoryConfig>) => void;
   onNext: () => void;
   onBack: () => void;
+  onEditChapter: (chapter: SetupChapter) => void;
   // A book whose illustrations were still being made when the page was
   // reloaded: continue its job instead of starting again.
   resume?: GenerationCheckpoint | null;
@@ -44,6 +46,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
   onConfigChange,
   onNext,
   onBack,
+  onEditChapter,
   resume,
   onResumeHandled,
   onRequestAuth,
@@ -477,135 +480,10 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
         </Card>
       )}
 
-      {/* Story choices */}
-      <Card className="story-card">
-        <CardHeader>
-          <CardTitle>Your choices</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div className="space-y-4">
-              <h4 className="font-semibold text-primary">The idea</h4>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Children</span>
-                  <span className="min-w-0 pl-2 text-right text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                    {config.children.length > 0 ? config.children.join(', ') : 'No names added'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Story type</span>
-                  <span className="text-sm text-muted-foreground">{config.storyType}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Setting</span>
-                  <span className="text-sm text-muted-foreground">{config.setting}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Theme</span>
-                  <span className="text-sm text-muted-foreground">{config.themePreset || config.themeCustom || 'Custom'}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <h4 className="font-semibold text-primary">How it reads</h4>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Length</span>
-                  <span className="text-sm text-muted-foreground">{config.lengthPages} pages</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Reading level</span>
-                  <span className="text-sm text-muted-foreground">{config.readingLevel}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Narration</span>
-                  <span className="text-sm text-muted-foreground">{config.narrationStyle}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Learning focus</span>
-                  <span className="text-sm text-muted-foreground">{config.educationalFocus || 'None'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Art style</span>
-                  <span className="text-sm text-muted-foreground">
-                    {typeof config.imageStyle === 'string' ? config.imageStyle : config.imageStyle?.other || 'Custom'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Page size</span>
-                  <span className="text-sm text-muted-foreground">
-                    {previewPageSize(config)}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <h4 className="font-semibold text-primary">Personal touches</h4>
-              <div className="space-y-2">
-                {config.personal.town && (
-                  <div className="flex justify-between">
-                    <span className="text-sm font-medium">Town:</span>
-                    <span className="text-sm text-muted-foreground">{config.personal.town}</span>
-                  </div>
-                )}
-                {config.personal.favouriteToy && (
-                  <div className="flex justify-between">
-                    <span className="text-sm font-medium">Favourite toy</span>
-                    <span className="text-sm text-muted-foreground">{config.personal.favouriteToy}</span>
-                  </div>
-                )}
-                {config.personal.favouriteColour && (
-                  <div className="flex justify-between">
-                    <span className="text-sm font-medium">Favourite colour</span>
-                    <span className="text-sm text-muted-foreground">{config.personal.favouriteColour}</span>
-                  </div>
-                )}
-                {config.personal.pets && (
-                  <div className="flex justify-between">
-                    <span className="text-sm font-medium">Pets:</span>
-                    <span className="text-sm text-muted-foreground">{config.personal.pets}</span>
-                  </div>
-                )}
-                {config.personal.dedication && (
-                  <div className="flex justify-between">
-                    <span className="text-sm font-medium">Dedication:</span>
-                    <span className="text-sm text-muted-foreground italic">"{config.personal.dedication}"</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h4 className="font-semibold text-primary">Characters and colours</h4>
-            </div>
-            <div className="space-y-3">
-              <div className="flex flex-wrap gap-2">
-                <span className="text-sm font-medium">Characters:</span>
-                {config.characters.map((character, index) => (
-                  <Badge key={index} variant="secondary">{character}</Badge>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">Colours</span>
-                {config.palette.map((color, index) => (
-                  <div key={index} className="flex items-center gap-1">
-                    <div 
-                      className="w-4 h-4 rounded border" 
-                      style={{ backgroundColor: color }}
-                    />
-                    <span className="text-xs text-muted-foreground">{color}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <StoryChoices config={config} onEdit={
+        currentStep === 'idle' && !isGenerating && !pendingJob && !config.scenePlanDraft &&
+        !config.outline && !config.pages?.length ? onEditChapter : undefined
+      } />
 
       {/* Error Display */}
       {error && (
