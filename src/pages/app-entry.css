@@ -85,7 +85,7 @@ html:root {
   justify-content: center;
   gap: .65rem;
   margin-top: 1.25rem;
-  min-height: 2.875rem;
+  min-height: 3rem;
   padding: .65rem 1.25rem;
   border-radius: .5rem;
   background: var(--studio-rust);
@@ -108,9 +108,35 @@ html:root {
 .make-setup { max-width: 51rem; margin: 0 auto; padding: 0 1rem; }
 .make-setup-heading { margin-bottom: 1.25rem; }
 .make-setup h2, .make-stage-head h1 { margin: .4rem 0 .6rem; font-size: clamp(2.1rem, 4.3vw, 3.75rem); }
-#make-setup-title { scroll-margin-top: 6.75rem; }
-@media (min-width: 640px) and (max-width: 1023px) {
-  .make-studio[data-signed-in="true"] #make-setup-title { scroll-margin-top: 9.5rem; }
+.make-studio main :where(button, input, select, textarea, a, [tabindex]),
+.make-studio #make-setup-title {
+  scroll-margin-top: calc(var(--masthead-height, 0px) + 1rem);
+}
+.make-studio :focus-visible { outline: 3px solid #305b40; outline-offset: 3px; }
+@media (min-width: 640px) and (max-width: 879px) {
+  .make-hero {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+    padding-top: 0;
+  }
+  .make-hero-description { max-width: 44ch; }
+  .make-hero-art { grid-area: 4 / 1; width: min(75%, 25rem); margin-top: 1rem; }
+  .make-hero-cta { grid-row: 5; justify-self: center; }
+  .make-hero-price { grid-row: 6; }
+}
+@media (max-width: 639px) {
+  .make-masthead > div { padding-block: .45rem; }
+  .make-masthead > div > div { gap: .4rem; }
+  .make-studio > main { padding-top: 1rem; }
+  .make-hero .make-hero-cta { width: 100%; margin-top: .25rem; }
+  .make-hero .make-hero-art { justify-self: center; max-width: min(100%, 49svh); }
+}
+@media (max-width: 350px) {
+  .make-studio[data-signed-in=true] .make-hero .make-hero-art { max-width: 36svh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .make-studio *, .make-auth * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 #make-setup-title:focus-visible { outline: 2px solid var(--studio-rust); outline-offset: .2rem; border-radius: .25rem; }
 .make-setup-progress {
