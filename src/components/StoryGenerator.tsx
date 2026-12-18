@@ -66,6 +66,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   // My books: reopen a saved book in the editor, replacing whatever is open.
   const [returningFromCreate, setReturningFromCreate] = useState(false);
   const [myBooksOpen, setMyBooksOpen] = useState(false);
+  const shelfTrigger = useRef<HTMLButtonElement>(null);
   const [editorBusy, setEditorBusy] = useState(false);
   const savingBook = useRef<Promise<unknown>>(Promise.resolve());
   const queueBookSave = (userId: string, book: StoryConfig) => {
@@ -155,7 +156,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
 
             {user && (
               <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-between sm:justify-start">
-                <Button variant="outline" size="sm" disabled={editorBusy} onClick={() => setMyBooksOpen(true)} className="flex items-center gap-2">
+                <Button ref={shelfTrigger} variant="outline" size="sm" disabled={editorBusy} onClick={() => setMyBooksOpen(true)} className="flex items-center gap-2">
                   <BookOpen className="w-4 h-4" />
                   My books
                 </Button>
@@ -208,7 +209,8 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
       </header>
 
       {user && (
-        <MyBooks key={user.id} open={myBooksOpen} userId={user.id} onOpenChange={setMyBooksOpen} onOpenBook={openSavedBook} />
+        <MyBooks key={user.id} open={myBooksOpen} userId={user.id} onOpenChange={setMyBooksOpen} onOpenBook={openSavedBook}
+          onReturnFocus={() => shelfTrigger.current?.focus()} />
       )}
 
       {/* Main Content */}
