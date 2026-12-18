@@ -485,56 +485,56 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <div className="space-y-4">
-              <h4 className="font-semibold text-primary">Basic Details</h4>
+              <h4 className="font-semibold text-primary">The idea</h4>
               <div className="space-y-2">
                 <div className="flex justify-between">
-                  <span className="text-sm font-medium">Children:</span>
+                  <span className="text-sm font-medium">Children</span>
                   <span className="min-w-0 pl-2 text-right text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                    {config.children.length > 0 ? config.children.join(', ') : 'Generic hero'}
+                    {config.children.length > 0 ? config.children.join(', ') : 'No names added'}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-sm font-medium">Story Type:</span>
+                  <span className="text-sm font-medium">Story type</span>
                   <span className="text-sm text-muted-foreground">{config.storyType}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-sm font-medium">Setting:</span>
+                  <span className="text-sm font-medium">Setting</span>
                   <span className="text-sm text-muted-foreground">{config.setting}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-sm font-medium">Theme:</span>
+                  <span className="text-sm font-medium">Theme</span>
                   <span className="text-sm text-muted-foreground">{config.themePreset || config.themeCustom || 'Custom'}</span>
                 </div>
               </div>
             </div>
 
             <div className="space-y-4">
-              <h4 className="font-semibold text-primary">Story Settings</h4>
+              <h4 className="font-semibold text-primary">How it reads</h4>
               <div className="space-y-2">
                 <div className="flex justify-between">
-                  <span className="text-sm font-medium">Length:</span>
+                  <span className="text-sm font-medium">Length</span>
                   <span className="text-sm text-muted-foreground">{config.lengthPages} pages</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-sm font-medium">Reading Level:</span>
+                  <span className="text-sm font-medium">Reading level</span>
                   <span className="text-sm text-muted-foreground">{config.readingLevel}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-sm font-medium">Narration Style:</span>
+                  <span className="text-sm font-medium">Narration</span>
                   <span className="text-sm text-muted-foreground">{config.narrationStyle}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-sm font-medium">Educational Focus:</span>
+                  <span className="text-sm font-medium">Learning focus</span>
                   <span className="text-sm text-muted-foreground">{config.educationalFocus || 'None'}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-sm font-medium">Image Style:</span>
+                  <span className="text-sm font-medium">Art style</span>
                   <span className="text-sm text-muted-foreground">
                     {typeof config.imageStyle === 'string' ? config.imageStyle : config.imageStyle?.other || 'Custom'}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-sm font-medium">Page Size:</span>
+                  <span className="text-sm font-medium">Page size</span>
                   <span className="text-sm text-muted-foreground">
                     {previewPageSize(config)}
                   </span>
@@ -543,7 +543,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
             </div>
 
             <div className="space-y-4">
-              <h4 className="font-semibold text-primary">Personal Details</h4>
+              <h4 className="font-semibold text-primary">Personal touches</h4>
               <div className="space-y-2">
                 {config.personal.town && (
                   <div className="flex justify-between">
@@ -553,13 +553,13 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
                 )}
                 {config.personal.favouriteToy && (
                   <div className="flex justify-between">
-                    <span className="text-sm font-medium">Favorite Toy:</span>
+                    <span className="text-sm font-medium">Favourite toy</span>
                     <span className="text-sm text-muted-foreground">{config.personal.favouriteToy}</span>
                   </div>
                 )}
                 {config.personal.favouriteColour && (
                   <div className="flex justify-between">
-                    <span className="text-sm font-medium">Favorite Color:</span>
+                    <span className="text-sm font-medium">Favourite colour</span>
                     <span className="text-sm text-muted-foreground">{config.personal.favouriteColour}</span>
                   </div>
                 )}
@@ -581,7 +581,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
 
           <div className="mt-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="font-semibold text-primary">Characters & Color Palette</h4>
+              <h4 className="font-semibold text-primary">Characters and colours</h4>
             </div>
             <div className="space-y-3">
               <div className="flex flex-wrap gap-2">
@@ -591,7 +591,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
                 ))}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">Color Palette:</span>
+                <span className="text-sm font-medium">Colours</span>
                 {config.palette.map((color, index) => (
                   <div key={index} className="flex items-center gap-1">
                     <div 
@@ -615,13 +615,13 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
         </Alert>
       )}
 
-      {/* Story Preview */}
+      {/* Story preview */}
       {config.pages && config.pages.length > 0 && (
         <Card className="story-card">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BookOpen className="w-5 h-5 text-primary" />
-              Story Preview
+              Story preview
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -682,7 +682,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
       {/* Action Buttons */}
       <div data-dock={!isGenerating && !(config.scenePlanDraft && user)} className="make-preview-actions flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
         <Button variant="outline" onClick={onBack} className="w-full sm:w-auto">
-          Back to Setup
+          Back to setup
         </Button>
         
         <div className="flex flex-col gap-3 sm:flex-row">

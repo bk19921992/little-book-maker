@@ -113,7 +113,6 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
           printBlockers: response.printBlockers,
         },
       });
-      if (saveStatus === 'saved') toast.success('Web PDF ready and saved to My books.');
     } catch (error) {
       if (current()) {
         const message = exportErrorMessage(error);

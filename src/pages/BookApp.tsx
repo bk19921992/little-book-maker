@@ -1,7 +1,7 @@
 import { StoryGenerator } from '@/components/StoryGenerator';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AuthGate } from '@/components/AuthGate';
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 // Deferred sign-up: visitors pick their story and preview its plan before
@@ -14,18 +14,26 @@ function BookAppInner() {
   const [authRequested, setAuthRequested] = useState(false);
   const modeParam = searchParams.get('mode');
   const showAuth = !loading && !user && (authRequested || modeParam === 'sign-up' || modeParam === 'sign-in');
+  const authDialog = useRef<HTMLDialogElement>(null);
+  const closeAuth = () => { setAuthRequested(false); setSearchParams({}); };
+  useEffect(() => {
+    const dialog = authDialog.current;
+    if (!showAuth || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [showAuth]);
   return (
     <>
       {!loading && <StoryGenerator onRequestAuth={() => { setSearchParams({ mode: 'sign-up' }); setAuthRequested(true); }} />}
       {showAuth && (
-        <div className="sprout-auth-overlay" role="dialog" aria-modal="true" aria-label="Sign in or create your account">
+        <dialog ref={authDialog} onCancel={closeAuth} className="sprout-auth-overlay" aria-label="Sign in or create your account">
           <div className="sprout-auth-overlay-bar">
-            <button type="button" className="sprout-auth-overlay-back" onClick={() => { setAuthRequested(false); setSearchParams({}); }}>
+            <button type="button" className="sprout-auth-overlay-back" onClick={closeAuth}>
               &larr; Keep building without an account
             </button>
           </div>
           <AuthGate>{null}</AuthGate>
-        </div>
+        </dialog>
       )}
     </>
   );
