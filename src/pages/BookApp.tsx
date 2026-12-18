@@ -16,7 +16,7 @@ function BookAppInner() {
   const showAuth = !loading && !user && (authRequested || modeParam === 'sign-up' || modeParam === 'sign-in');
   return (
     <>
-      <StoryGenerator onRequestAuth={() => { setSearchParams({ mode: 'sign-up' }); setAuthRequested(true); }} />
+      {!loading && <StoryGenerator onRequestAuth={() => { setSearchParams({ mode: 'sign-up' }); setAuthRequested(true); }} />}
       {showAuth && (
         <div className="sprout-auth-overlay" role="dialog" aria-modal="true" aria-label="Sign in or create your account">
           <div className="sprout-auth-overlay-bar">

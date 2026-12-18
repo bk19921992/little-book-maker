@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { clearCheckpoint, loadCheckpoint, type GenerationCheckpoint } from '../lib/generationCheckpoint';
+import { clearSetupRecovery } from '../lib/setupRecovery';
 import { saveBook } from '../lib/savedBooks';
 import { api } from '../api';
 import { supabase } from '@/integrations/supabase/client';
@@ -24,14 +25,14 @@ interface StoryGeneratorProps {
 }
 
 export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth }) => {
+  const { user, signOut } = useAuth();
   const {
     state,
     updateConfig,
     setStep,
     canProceedToNext,
     resetState,
-  } = useAppState();
-  const { user, signOut } = useAuth();
+  } = useAppState(user?.id ?? null);
 
   const { currentStep, config } = state;
 
@@ -68,6 +69,24 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   const [myBooksOpen, setMyBooksOpen] = useState(false);
   const shelfTrigger = useRef<HTMLButtonElement>(null);
   const [editorBusy, setEditorBusy] = useState(false);
+  const masthead = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = masthead.current;
+    if (!header) return;
+    const update = () => {
+      const height = getComputedStyle(header).position === 'sticky' ? header.offsetHeight : 0;
+      header.parentElement?.style.setProperty('--masthead-height', height + 'px');
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    window.addEventListener('resize', update);
+    update();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
   const savingBook = useRef<Promise<unknown>>(Promise.resolve());
   const queueBookSave = (userId: string, book: StoryConfig) => {
     const save = savingBook.current.catch(() => {}).then(() => saveBook(supabase, userId, book));
@@ -143,7 +162,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   return (
     <div className="make-studio min-h-screen" data-signed-in={!!user}>
       {/* Header */}
-      <header className="make-masthead sm:sticky sm:top-0 z-50">
+      <header ref={masthead} className="make-masthead sm:sticky sm:top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-4">
           <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
             <div className="flex items-center gap-2 sm:gap-3">
@@ -168,7 +187,10 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
                   variant="outline"
                   size="sm"
                   disabled={editorBusy}
-                  onClick={() => signOut().catch((err) => console.error('Failed to sign out', err))}
+                  onClick={() => {
+                    clearSetupRecovery();
+                    signOut().catch((err) => console.error('Failed to sign out', err));
+                  }}
                   className="flex items-center gap-2"
                 >
                   <LogOut className="w-4 h-4" />
@@ -219,7 +241,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
           <section aria-labelledby="make-hero-title" className="make-hero">
             <p className="make-kicker">The Children’s Library · Book studio</p>
             <h1 id="make-hero-title">Little books.<br />Big adventures.</h1>
-            <p className="make-hero-description">Make a story that could only be theirs. Choose a world, meet the characters and turn it into a picture book to read together.</p>
+            <p className="make-hero-description">Choose a world and its characters. Make a picture book to read together.</p>
             <figure className="make-hero-art">
               <img src={heroImage} width="1429" height="804" alt="Two little dragons meet above an open storybook" fetchPriority="high" />
             </figure>
@@ -248,6 +270,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
         )}
         {currentStep === 'setup' && (
           <SetupForm
+            key={user?.id ?? 'guest'}
             config={config}
             onConfigChange={updateConfig}
             onNext={handleNext}

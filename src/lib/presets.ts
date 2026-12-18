@@ -1,4 +1,4 @@
-import { ThemePreset, StoryTypePreset, CharacterPreset, SettingPreset } from '../types';
+import type { ThemePreset, StoryTypePreset, CharacterPreset, SettingPreset } from '../types';
 
 // Theme presets with beautiful color palettes
 export const themePresets: ThemePreset[] = [

@@ -1,6 +1,7 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useLayoutEffect } from 'react';
 import { AppState, StoryConfig, AppStep, ValidationError } from './types';
 import { validateStoryConfig } from './lib/validation';
+import { clearSetupRecovery, loadSetupRecovery, saveSetupRecovery } from './lib/setupRecovery';
 
 // Initial state for the app
 const createInitialConfig = (): StoryConfig => ({
@@ -53,20 +54,41 @@ export const saveGuestDraft = (config: StoryConfig) => {
   } catch { /* storage full or unavailable: the in-memory draft still works */ }
 };
 
-export const useAppState = () => {
+const createSetupState = (choices?: Partial<StoryConfig>): AppState => ({
+  currentStep: 'setup',
+  config: { ...createInitialConfig(), ...choices },
+  isGenerating: false,
+  errors: [],
+});
+
+export const useAppState = (owner: string | null) => {
+  const [previousOwner, setPreviousOwner] = useState(owner);
   const [state, setState] = useState<AppState>(() => {
     const draft = loadGuestDraft();
     if (draft) {
       try { localStorage.removeItem(GUEST_DRAFT_KEY); } catch { /* ignore */ }
       return draft;
     }
-    return {
-      currentStep: 'setup',
-      config: createInitialConfig(),
-      isGenerating: false,
-      errors: [],
-    };
+    return createSetupState(loadSetupRecovery(owner) ?? undefined);
   });
+
+  if (previousOwner !== owner) {
+    setPreviousOwner(owner);
+    // The guest's completed plan is part of the existing sign-up flow.
+    if (previousOwner !== null || !state.config.scenePlanDraft) {
+      setState(createSetupState());
+    }
+  }
+
+  const { config, currentStep } = state;
+  useLayoutEffect(() => {
+    if ((currentStep === 'setup' || currentStep === 'preview') &&
+        !config.scenePlanDraft && !config.outline && !config.pages?.length) {
+      saveSetupRecovery(owner, config, createInitialConfig());
+    } else {
+      clearSetupRecovery();
+    }
+  }, [owner, config, currentStep]);
 
   const updateConfig = useCallback((updates: Partial<StoryConfig>) => {
     setState(prev => ({
@@ -98,12 +120,8 @@ export const useAppState = () => {
 
   const resetState = useCallback(() => {
     try { localStorage.removeItem(GUEST_DRAFT_KEY); } catch { /* ignore */ }
-    setState({
-      currentStep: 'setup',
-      config: createInitialConfig(),
-      isGenerating: false,
-      errors: [],
-    });
+    clearSetupRecovery();
+    setState(createSetupState());
   }, []);
 
   // Validation helpers
