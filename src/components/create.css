@@ -1,0 +1,56 @@
+/* Sign-in and create stage share the book studio's paper and ink palette. */
+.make-auth {
+  --studio-ink: #202e28;
+  --studio-paper: #fcf8f0;
+  --studio-line: #d8cfbe;
+  --studio-rust: #9d3627;
+  background: var(--studio-paper);
+  color: var(--studio-ink);
+}
+.make-auth-card {
+  background: #fffdf8;
+  border: 1px solid var(--studio-line);
+  box-shadow: 0 .5rem 1.5rem rgb(32 46 40 / 8%);
+}
+.make-auth-card h1, .make-preview .make-stage-head h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  color: var(--studio-ink);
+}
+.make-auth-card button[type="submit"] { background: var(--studio-rust); color: #fffdf7; }
+.make-auth-card input { min-height: 2.75rem; }
+.make-preview .story-card { background: #fffdf8; border-color: var(--studio-line); box-shadow: none; }
+@media (max-width: 360px) {
+  .make-auth { align-items: flex-start; }
+  .make-auth-card { margin-block: auto; }
+  .make-preview { padding-inline: .75rem; }
+}
+
+.make-preview-actions { flex-wrap: wrap; }
+.make-preview-actions > div { min-width: 0; flex-wrap: wrap; }
+.make-preview-actions button, .make-preview > button {
+  height: auto;
+  white-space: normal;
+  min-height: 3rem;
+  line-height: 1.25;
+}
+.make-preview-actions > div > button {
+  background: var(--studio-rust);
+  color: white;
+  animation: none;
+}
+.make-preview .make-stage-head { margin-bottom: 1rem; }
+.make-preview .story-card { overflow-wrap: anywhere; }
+@media (max-width: 639px) {
+  .make-preview-actions[data-dock=true] {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    padding-block: .55rem max(.55rem, env(safe-area-inset-bottom));
+    background: var(--studio-paper);
+    border-top: 1px solid var(--studio-line);
+    gap: .25rem;
+  }
+  .make-preview :is(button,input,textarea) { scroll-margin-bottom: 9rem; }
+  .make-auth-card > div { padding: 1rem; }
+  .make-auth-card input { font-size: 1rem; }
+}

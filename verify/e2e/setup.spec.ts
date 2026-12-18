@@ -41,8 +41,9 @@ test('guest setup works at phone width, including keyboard focus and draft choic
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Create My Story' }).click();
-  await expect(page.getByRole('heading', { name: 'Generate Your Story' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bring your story to life' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'See your story plan' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'See your story plan' })).toBeInViewport({ ratio: 1 });
   await expect(page.getByText('Rowan', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => Reflect.get(window, '__calls') || [])).toEqual([]);
   await noOverflow();
@@ -62,7 +63,7 @@ test('return from Create preserves the step and reveals custom values', async ({
   await page.getByRole('button', { name: 'Custom theme' }).click();
   await page.getByRole('textbox', { name: 'Describe your colour theme and mood' }).fill('Copper and mist');
   await page.getByRole('button', { name: 'Create My Story' }).click();
-  await expect(page.getByRole('heading', { name: 'Generate Your Story' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bring your story to life' })).toBeVisible();
   await page.getByRole('button', { name: /back to setup/i }).click();
   await expect(page.getByRole('heading', { name: 'Give it a look of its own' })).toBeFocused();
   await expect(page.getByRole('textbox', { name: 'Describe your colour theme and mood' })).toHaveValue('Copper and mist');

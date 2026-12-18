@@ -1,3 +1,4 @@
+import './create.css';
 import { FormEvent, ReactNode, useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -58,15 +59,15 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gradient-soft px-4">
-      <Card className="w-full max-w-md shadow-xl">
+    <main className="make-auth min-h-screen flex items-center justify-center px-4 py-6">
+      <Card className="make-auth-card w-full max-w-md shadow-xl">
         <CardHeader className="text-center space-y-2">
           <Link to="/" className="text-sm underline underline-offset-4">Make home</Link>
           <h1 className="text-2xl font-display font-semibold leading-none tracking-tight">
             {mode === 'sign-in' ? 'Sign in to continue' : 'Create your account'}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Sign in to make a story. Every book you make is saved to your account - find them any time under My books.
+            Continue your story and find saved books in My books.
           </p>
         </CardHeader>
         <CardContent>

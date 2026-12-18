@@ -1,3 +1,4 @@
+import './create.css';
 import {ScenePlanRepair} from './ScenePlanRepair';
 import {sceneLedgerIssues} from '../../supabase/functions/_shared/sceneLedger';
 import React, { useEffect, useState } from 'react';
@@ -405,19 +406,19 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
   const canProceed = currentStep === 'complete' && config.pages && config.pages.length > 0;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
+    <div className="make-preview max-w-4xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
       <div className="make-stage-head">
         <p className="make-kicker">02 · Create</p>
         <h1>
-          Generate Your Story
+          Bring your story to life
         </h1>
         <p className="text-lg text-muted-foreground">
-          Review your choices, then build the story plan.
+          {isGenerating ? 'We’re working on your book.' : config.scenePlanDraft ? 'Review your plan before continuing.' : 'Check your choices before continuing.'}
         </p>
       </div>
 
       {(config.scenePlanDraft || config.outline) && <ScenePlanRepair config={config} onConfigChange={onConfigChange} />}
-      {config.scenePlanDraft && user && <Button disabled={isGenerating || sceneLedgerIssues(config.scenePlanDraft.outline.sceneLedger,config.lengthPages).length>0} onClick={()=>void generateStory(true)}>Continue saved plan: write text and create illustrations</Button>}
+      {config.scenePlanDraft && user && <Button disabled={isGenerating || sceneLedgerIssues(config.scenePlanDraft.outline.sceneLedger,config.lengthPages).length>0} onClick={()=>void generateStory(true)}>Write and illustrate this plan</Button>}
       {config.scenePlanDraft && !user && (
         <Card className="story-card">
           <CardHeader><CardTitle>Your story plan</CardTitle></CardHeader>
@@ -437,10 +438,10 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
           </CardContent>
         </Card>
       )}
-      {/* Story Configuration Summary */}
+      {/* Your choices Summary */}
       <Card className="story-card">
         <CardHeader>
-          <CardTitle>Story Configuration</CardTitle>
+          <CardTitle>Your choices</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -721,7 +722,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
       </Dialog>
 
       {/* Action Buttons */}
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+      <div data-dock={currentStep === 'idle' && !config.scenePlanDraft} className="make-preview-actions flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
         <Button variant="outline" onClick={onBack} className="w-full sm:w-auto">
           Back to Setup
         </Button>
