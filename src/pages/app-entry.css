@@ -73,7 +73,7 @@ html:root {
   line-height: 1;
   color: var(--studio-ink);
 }
-.make-hero h1 { grid-column: 1; grid-row: 2; font-size: clamp(3.25rem, 5.9vw, 4.55rem); margin: .6rem 0 1.1rem; }
+.make-hero h1 { grid-column: 1; grid-row: 2; font-size: clamp(3.05rem, 4.65vw, 3.7rem); margin: .6rem 0 1.1rem; }
 .make-hero .make-kicker { grid-column: 1; grid-row: 1; align-self: end; }
 .make-hero-description { grid-column: 1; grid-row: 3; font-size: 1.04rem; max-width: 33ch; line-height: 1.54; }
 .make-hero-cta {
@@ -234,5 +234,5 @@ html:root {
 @media (max-width: 350px) {
   .make-hero h1 { font-size: 2.4rem; }
   .make-hero-description { line-height: 1.35; font-size: .95rem; }
-  .make-hero-art { max-width: 238px; width: 100%; }
+  .make-hero-art { max-width: 230px; width: 100%; }
 }
