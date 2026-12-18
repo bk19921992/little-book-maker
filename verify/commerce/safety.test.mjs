@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { PRINT_PROFILE_MARKER } from "../../supabase/functions/export-pdf/printSpec.ts";
 const source=(p)=>ts.transpile(fs.readFileSync(p,'utf8').replace(/^import .*;\n/gm,''),{target:ts.ScriptTarget.ES2022});
 const cors=()=>({});
 const jsonReq=(body)=>new Request('https://example.invalid',{method:'POST',body:JSON.stringify(body)});
 const quiet={log(){},error(){}};
 
-// Shared stubs for the print-order flow (profile v4 contract): the billing
+// Shared stubs for the print-order flow (current fixture contract): the billing
 // namespace, payment binding and provider URL fence are exercised by their
 // own suites; here they are mocked so these tests isolate ATOMICITY,
 // SECRET-ECHO and NO-RETRY guarantees of the reservation flow.
@@ -39,7 +40,7 @@ const printGlobals = {
 // A trim-size A5 page stamped with the CURRENT print profile marker.
 const printPdfStub = {
   load: async () => ({
-    getKeywords: () => 'story-sprout-print-profile:4',
+    getKeywords: () => PRINT_PROFILE_MARKER,
     getPage: () => ({ getSize: () => ({ width: 14.8 * 28.34645669, height: 21 * 28.34645669 }) }),
     getPageCount: () => 24,
     insertPage: () => {},
