@@ -43,7 +43,7 @@ jobs:
           done
           for fn in $FUNCTIONS; do
             echo "Deploying $fn"
-            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" --use-api
+            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" --use-api --yes
           done
       - name: Deployed versions
         run: supabase functions list --project-ref "$PROJECT_REF"
