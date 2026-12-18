@@ -1,3 +1,4 @@
+import './page-studio.css';
 import { ScenePlanRepair } from './ScenePlanRepair';
 import { StoryReader } from './StoryReader';
 import { sceneLedgerIssues } from '../../supabase/functions/_shared/sceneLedger';
@@ -62,18 +63,21 @@ export const PageEditor: React.FC<PageEditorProps> = ({
   const selectedIndex = Math.max(0, pages.findIndex(p => p.page === selectedPage));
   const currentPage = pages[selectedIndex];
   const pagePicker = useRef<HTMLSelectElement>(null);
+  const revealControl = (control: HTMLElement) => {
+    const masthead = control.closest('.make-studio')?.querySelector('.make-masthead');
+    const visibleTop = masthead && getComputedStyle(masthead).position === 'sticky'
+      ? Math.max(0, masthead.getBoundingClientRect().bottom) : 0;
+    const rect = control.getBoundingClientRect();
+    if (rect.top < visibleTop + 8 || rect.bottom > window.innerHeight - 8) {
+      window.scrollBy({ top: rect.top - visibleTop - 12, behavior: 'instant' });
+    }
+  };
   const goToPage = (page: number) => {
     setSelectedPage(page);
     const picker = pagePicker.current;
     if (!picker) return;
     picker.focus({ preventScroll: true });
-    const masthead = picker.closest('.make-studio')?.querySelector('.make-masthead');
-    const top = masthead && getComputedStyle(masthead).position === 'sticky'
-      ? Math.max(0, masthead.getBoundingClientRect().bottom) : 0;
-    const rect = picker.getBoundingClientRect();
-    if (rect.top < top + 8 || rect.bottom > window.innerHeight - 8) {
-      picker.scrollIntoView({ block: 'start', behavior: 'instant' });
-    }
+    revealControl(picker);
   };
   const turnPage = (direction: -1 | 1) => {
     const next = selectedIndex + direction;
@@ -239,19 +243,25 @@ export const PageEditor: React.FC<PageEditorProps> = ({
   };
 
   return (
-    <div className="make-editor max-w-6xl mx-auto px-4 py-2 sm:p-6 space-y-5 sm:space-y-7 animate-fade-in">
+    <div
+      className="make-editor max-w-6xl mx-auto px-4 py-2 sm:p-6 space-y-5 sm:space-y-7 animate-fade-in"
+      onFocus={event => {
+        const control = event.target;
+        if (!event.currentTarget.contains(control) || !control.matches(':focus-visible')) return;
+        requestAnimationFrame(() => {
+          if (document.activeElement === control) revealControl(control);
+        });
+      }}
+    >
       <div className="make-stage-head make-editor-heading">
         <p className="make-kicker">03 · The working edition</p>
         <h1>
           Edit Your Story
         </h1>
-        <p className="text-lg text-muted-foreground">
-          Read your book, or edit each page’s words and picture.
-        </p>
-        {config.title?.trim() && <p className="make-editor-book-title">{config.title}</p>}
         <StoryReader title={config.title} pages={pages} outline={config.outline} startPage={currentPage?.page}>
-          <Button type="button" variant="outline"><BookOpen aria-hidden="true" /> Read from page {currentPage?.page}</Button>
+          <Button type="button" className="min-h-11"><BookOpen aria-hidden="true" /> Read from page {currentPage?.page}</Button>
         </StoryReader>
+        {config.title?.trim() && <p className="make-editor-book-title">{config.title}</p>}
       </div>
 
       <section className="make-editor-workspace" aria-label="Working copy">
@@ -275,6 +285,69 @@ export const PageEditor: React.FC<PageEditorProps> = ({
               <p className="make-editor-pagination" aria-live="polite">Page {selectedIndex + 1} of {pages.length}</p>
             </nav>
             <div className="make-working-spread">
+              {/* Text Editor */}
+              <Card className="make-working-leaf make-working-words">
+                <CardHeader>
+                  <CardTitle className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <Edit3 className="w-5 h-5 text-primary" aria-hidden="true" />
+                      Page {currentPage.page} Text
+                      {chapterStartingAt(config.outline, currentPage.page) && (
+                        <Badge variant="outline" className="max-w-full [overflow-wrap:anywhere] text-story-nature border-story-nature">
+                          Chapter {chapterStartingAt(config.outline, currentPage.page)!.number}: {chapterStartingAt(config.outline, currentPage.page)!.title}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">
+                        {countWords(currentPage.text)} / {targets.min}-{targets.max} words
+                      </Badge>
+                      <Badge
+                        variant={currentTextStatus?.status === 'good' ? 'default' : 'destructive'}
+                      >
+                        {currentTextStatus?.status}
+                      </Badge>
+                    </div>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <Textarea
+                    aria-label={`Words on page ${currentPage.page}`}
+                    disabled={illustrationControlsLocked}
+                    value={currentPage.text}
+                    onChange={(e) => updatePageText(currentPage.page, e.target.value)}
+                    placeholder="Write your story text here..."
+                    className="make-working-manuscript"
+                  />
+
+                  <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
+                    <span>Target: {targets.min}-{targets.max} words for {config.readingLevel}</span>
+                    <span
+                      className={getWordCountStatus(countWords(currentPage.text), config.readingLevel, config.pageSize).status === 'good' ? 'make-editor-word-ok' : 'text-destructive'}
+                    >
+                      Current: {countWords(currentPage.text)} words
+                    </span>
+                  </div>
+                  {currentFitAdvice && (
+                    <Alert>
+                      <AlertTriangle className="h-4 w-4" />
+                      <AlertDescription className="space-y-2">
+                        <p>{currentFitAdvice.message}</p>
+                        {currentFitAdvice.canFitLines && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={illustrationControlsLocked}
+                            onClick={() => fitLinesForPage(currentPage.page)}
+                          >
+                            Fit lines
+                          </Button>
+                        )}
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </CardContent>
+              </Card>
               {/* Image Editor */}
               <Card className="make-working-leaf make-working-art">
                 <CardHeader>
@@ -342,70 +415,6 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                   )}
                 </CardContent>
               </Card>
-              {/* Text Editor */}
-              <Card className="make-working-leaf make-working-words">
-                <CardHeader>
-                  <CardTitle className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <Edit3 className="w-5 h-5 text-primary" aria-hidden="true" />
-                      Page {currentPage.page} Text
-                      {chapterStartingAt(config.outline, currentPage.page) && (
-                        <Badge variant="outline" className="ml-2 text-story-nature border-story-nature">
-                          Chapter {chapterStartingAt(config.outline, currentPage.page)!.number}: {chapterStartingAt(config.outline, currentPage.page)!.title}
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline">
-                        {countWords(currentPage.text)} / {targets.min}-{targets.max} words
-                      </Badge>
-                      <Badge
-                        variant={currentTextStatus?.status === 'good' ? 'default' : 'destructive'}
-                      >
-                        {currentTextStatus?.status}
-                      </Badge>
-                    </div>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <Textarea
-                    aria-label={`Words on page ${currentPage.page}`}
-                    disabled={illustrationControlsLocked}
-                    value={currentPage.text}
-                    onChange={(e) => updatePageText(currentPage.page, e.target.value)}
-                    placeholder="Write your story text here..."
-                    className="make-working-manuscript"
-                  />
-
-                  <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
-                    <span>Target: {targets.min}-{targets.max} words for {config.readingLevel}</span>
-                    <span
-                      className={getWordCountStatus(countWords(currentPage.text), config.readingLevel, config.pageSize).status === 'good' ? 'make-editor-word-ok' : 'text-destructive'}
-                    >
-                      Current: {countWords(currentPage.text)} words
-                    </span>
-                  </div>
-                  {currentFitAdvice && (
-                    <Alert>
-                      <AlertTriangle className="h-4 w-4" />
-                      <AlertDescription className="space-y-2">
-                        <p>{currentFitAdvice.message}</p>
-                        {currentFitAdvice.canFitLines && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={illustrationControlsLocked}
-                            onClick={() => fitLinesForPage(currentPage.page)}
-                          >
-                            Fit lines
-                          </Button>
-                        )}
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                </CardContent>
-              </Card>
-
             </div>
           </>
         ) : <p className="make-empty-leaf">Once your story has pages, they’ll appear here for you to read and edit.</p>}

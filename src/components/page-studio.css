@@ -1,0 +1,42 @@
+.make-editor .make-editor-heading {
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: .85rem;
+}
+
+.make-editor .make-editor-heading button { margin-top: .25rem; }
+.make-editor .make-editor-book-title { margin-top: .75rem; }
+.make-editor .make-editor-turn button { min-height: 44px; }
+
+.make-editor .make-working-words {
+  border-inline-start: 0;
+  background: #fffdf7;
+}
+
+.make-editor .make-working-art {
+  border-inline-start: 1px solid #ded0b7;
+  background: #f7efdf;
+}
+
+.make-reading-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+
+.make-read-plate { border-bottom: 1px solid #ded0b7; }
+
+@media (min-width: 768px) {
+  .make-read-plate { border-bottom: 0; }
+}
+
+@media (max-width: 639px) {
+  .make-editor .make-working-art {
+    border-inline-start: 0;
+    border-top: 1px solid #ded0b7;
+  }
+
+  .make-editor .make-working-words { border-top: 0; }
+  .make-editor textarea.make-working-manuscript { min-height: 10rem; }
+  .make-reading-title { font-size: 1rem; line-height: 1.25; }
+}
