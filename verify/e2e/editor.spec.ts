@@ -80,7 +80,7 @@ test('scene-less saved book: readable, blocked pictures explained, export gate n
   await page.getByRole('button', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'Edit Your Story' })).toBeVisible();
   await expect(page.getByText('Fix these pages before exporting.')).toBeVisible();
-  await expect(page.getByText(/page 2/i).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Review page 2', exact: true })).toBeVisible();
   await page.screenshot({ path: 'verify/e2e/out/02-editor-export-blockers.png', fullPage: true });
 
   // Regenerating a picture on an older scene-less book explains the hold and
@@ -274,7 +274,7 @@ test('guided continuity repair unblocks pictures on a scene-less book, originals
   const saved = await page.evaluate(() => (window as any).__writes ?? []);
   // Regenerate is now unblocked and makes exactly one stubbed job call.
   await page.getByRole('button', { name: 'Review page 2' }).click().catch(() => {});
-  await page.getByRole('button', { name: /Page 2/ }).first().click();
+  await page.getByLabel('Page to edit').selectOption('2');
   await page.getByRole('button', { name: 'Regenerate' }).click();
   await expect(page.getByText('The illustration job finished. Review the pictures before exporting.')).toBeVisible();
   expect((await page.evaluate(() => (window as any).__calls ?? [])).length).toBeGreaterThan(0);
@@ -447,4 +447,41 @@ test('guided repair: slug-collision names refused; saved ledger survives reload'
   await expect(page.getByText('Scene plan structure checked.')).toBeVisible();
   await page.getByRole('button', { name: 'Regenerate' }).first().click();
   await expect(page.getByText('The illustration job finished. Review the pictures before exporting.')).toBeVisible();
+});
+
+
+test('working edition: page jump, reading mode and return remain usable on a 24-page book at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addInitScript(({ cfg }) => Object.assign(window, { __bookRows: [{
+    story_id: 'page-studio', title: 'A walk with a friendly dragon', updated_at: '2026-10-30T09:00:00Z',
+    exported_at: null, web_pdf_path: null, print_pdf_path: null, config: cfg,
+  }] }), { cfg: {
+    ...baseConfig, storyId: 'page-studio', title: 'A walk with a friendly dragon', lengthPages: 24,
+    pages: Array.from({ length: 24 }, (_, i) => ({
+      page: i + 1, text: `${VALID}\nPage ${i + 1} proof.`, imagePath: `fixture/page-${i + 1}.svg`,
+    })),
+  } });
+  await page.goto('/app');
+  await page.getByRole('button', { name: 'My books' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  const select = page.getByLabel('Page to edit');
+  await expect(select).toHaveValue('1');
+  await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+  await select.selectOption('24');
+  await expect(page.getByLabel('Words on page 24')).toHaveValue(/Page 24 proof/);
+  await expect(page.getByRole('img', { name: 'Illustration for page 24' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Previous page' }).click();
+  await expect(select).toHaveValue('23');
+  await page.getByRole('button', { name: 'Read from page 23' }).click();
+  const reader = page.getByRole('dialog');
+  await expect(reader.getByText(/Page 23 proof/)).toBeVisible();
+  await reader.getByRole('button', { name: 'Next page' }).click();
+  await expect(reader.getByText(/Page 24 proof/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(reader).toHaveCount(0);
+  await expect(select).toHaveValue('23');
+  await expect(page.getByRole('button', { name: 'Read from page 23' })).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(() => Reflect.get(window, '__calls') ?? [])).toEqual([]);
 });
