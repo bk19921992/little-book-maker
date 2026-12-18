@@ -74,6 +74,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
     return save;
   };
   const openSavedBook = (book: StoryConfig) => {
+    setReturningFromCreate(false);
     updateConfig({ ...book, exports: undefined, coverImageUrl: book.coverImageUrl, coverImageReview: book.coverImageReview, coverStyle: book.coverStyle, continuityReview: book.continuityReview, illustrationRepair: book.illustrationRepair });
     setStep(book.scenePlanDraft ? 'preview' : 'edit');
   };
@@ -139,7 +140,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   };
 
   return (
-    <div className="make-studio min-h-screen">
+    <div className="make-studio min-h-screen" data-signed-in={!!user}>
       {/* Header */}
       <header className="make-masthead sm:sticky sm:top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-4">
@@ -285,7 +286,10 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
           <ExportPanel
             config={config}
             onConfigChange={updateConfig}
-            onReset={resetState}
+            onReset={() => {
+              setReturningFromCreate(false);
+              resetState();
+            }}
             onBack={handleBack}
           />
         )}
