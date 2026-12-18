@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { clearCheckpoint, loadCheckpoint, type GenerationCheckpoint } from '../lib/generationCheckpoint';
+import { clearSetupRecovery } from '../lib/setupRecovery';
 import { saveBook } from '../lib/savedBooks';
 import { api } from '../api';
 import { supabase } from '@/integrations/supabase/client';
@@ -24,14 +25,14 @@ interface StoryGeneratorProps {
 }
 
 export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth }) => {
+  const { user, signOut } = useAuth();
   const {
     state,
     updateConfig,
     setStep,
     canProceedToNext,
     resetState,
-  } = useAppState();
-  const { user, signOut } = useAuth();
+  } = useAppState(user?.id ?? null);
 
   const { currentStep, config } = state;
 
@@ -186,7 +187,10 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
                   variant="outline"
                   size="sm"
                   disabled={editorBusy}
-                  onClick={() => signOut().catch((err) => console.error('Failed to sign out', err))}
+                  onClick={() => {
+                    clearSetupRecovery();
+                    signOut().catch((err) => console.error('Failed to sign out', err));
+                  }}
                   className="flex items-center gap-2"
                 >
                   <LogOut className="w-4 h-4" />
@@ -266,6 +270,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
         )}
         {currentStep === 'setup' && (
           <SetupForm
+            key={user?.id ?? 'guest'}
             config={config}
             onConfigChange={updateConfig}
             onNext={handleNext}
