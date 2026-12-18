@@ -296,6 +296,7 @@ test('fresh path: singular endpoint, exact integer id, payment secret per docs, 
   // Create hits the singular documented endpoint.
   const create = r.calls.fetches.find((f) => f.url === ORDER);
   assert.ok(create, 'create call uses /rest/v3/order/ (not /orders/)');
+  assert.ok(r.calls.fetches.findIndex(f => f.url === QUOTE) < r.calls.fetches.findIndex(f => f.url === ORDER), 'quote is bound before sending the file and address');
 
   // Payment carries the exact integer id and the documented secret.
   assert.equal(paymentCalls(r.calls).length, 1);
@@ -396,7 +397,7 @@ test('fresh path: provider reports PAYMENT_ERROR: 502, order marked failed, no r
 test('fresh path: lossy or non-numeric order ids are rejected before any debit', async () => {
   for (const bad of ['1e30', '12x', '0', '-4', '9999999999999999', '{"order_id":{"$oid":1}}']) {
     const r = await run({
-      routes: [{ match: ORDER, status: 201, body: bad.startsWith('{') ? bad : JSON.stringify({ order_id: Number.isNaN(Number(bad)) ? bad : Number(bad) }) }],
+      routes: [quoteRoute, { match: ORDER, status: 201, body: bad.startsWith('{') ? bad : JSON.stringify({ order_id: Number.isNaN(Number(bad)) ? bad : Number(bad) }) }],
     });
     assert.equal(r.status, 500, `id ${bad} must not reach payment`);
     assert.equal(paymentCalls(r.calls).length, 0);
@@ -478,7 +479,7 @@ test('an offering whose dimensions do not match the book trim is the wrong SKU: 
 
 const createRoute = { match: ORDER, status: 201, body: JSON.stringify({ order_id: 4727325 }) };
 
-test('wholesale cost at or above the retail price refuses the debit before payment, order left unpaid', async () => {
+test('wholesale cost at or above the retail price refuses upload, order creation and debit', async () => {
   const r = await run({
     routes: [
       { match: `${ORDER}details`, body: detailsBody({ order_price_data: { total_wholesale_price_inc_taxes: '13.00' } }) },
@@ -488,7 +489,18 @@ test('wholesale cost at or above the retail price refuses the debit before payme
   });
   assert.equal(r.status, 503);
   assert.equal(r.body.ok, false);
-  assert.ok(!r.calls.fetches.some((f) => String(f.url).includes('order/payment')), 'no payment POST');
+  assert.equal(r.calls.uploads.length, 0);
+  assert.ok(!r.calls.fetches.some((f) => f.url === ORDER), 'no provider order POST');
+  assert.equal(paymentCalls(r.calls).length, 0);
+});
+
+test('an unavailable quote does not upload the PDF or submit an address', async () => {
+  const r = await run({routes: [{match: QUOTE, status: 503, body: 'dummy-api-key'}, createRoute]});
+  assert.equal(r.status, 502);
+  assert.equal(r.calls.uploads.length, 0);
+  assert.equal(r.calls.fetches.some(f => f.url === ORDER), false);
+  assert.equal(paymentCalls(r.calls).length, 0);
+  assert.doesNotMatch(JSON.stringify(r.body), /dummy-api-key/);
 });
 
 test('a paid amount that cannot be confirmed from the payment ledger fails closed BEFORE any provider call', async () => {

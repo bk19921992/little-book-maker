@@ -156,7 +156,7 @@ serve(async (req) => {
       return json(status, { ok: false, error: message });
     };
 
-    // Pad the print PDF with blank pages at the back to the printer minimum.
+    // Read the stored print PDF and validate it before deciding how to pad.
     const { data: pdfBlob, error: downloadError } = await db.storage.from(BOOKS_BUCKET).download(book.print_pdf_path);
     if (downloadError || !pdfBlob) throw downloadError || new Error('Print PDF missing');
     const pdf = await PDFDocument.load(new Uint8Array(await pdfBlob.arrayBuffer()));
@@ -273,6 +273,26 @@ serve(async (req) => {
         ? 'This book is too long for the available print format. Your payment is kept for this book - please contact us.'
         : "This book's page count cannot be printed. Your payment is kept for this book - please contact us.");
     }
+    // Confirm the price before uploading an order file or sending the
+    // delivery address to the printer. The quote needs only format, quantity,
+    // page count and destination country, not the customer or their PDF.
+    let quotedTotalMinor: number | null = null;
+    try {
+      const q = await fetch(peechoQuoteUrl(orderUrl), {
+        method: 'POST',
+        signal: AbortSignal.timeout(15_000),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey, countryCode: address.country, currency: 'GBP', items: [{ offeringId, numberOfPages: pageCount, quantity: 1 }] }),
+      });
+      if (q.ok) quotedTotalMinor = parsePeechoQuoteTotalMinor(await q.json(), { offeringId, numberOfPages: pageCount, quantity: 1, countryCode: address.country, currency: 'GBP' });
+    } catch { quotedTotalMinor = null; }
+    if (quotedTotalMinor === null) {
+      return fail(502, "The printer's price couldn't be confirmed just now. Your payment is kept for this book - please contact us.");
+    }
+    if (quotedTotalMinor >= paidPence) {
+      return fail(503, "Printing can't be completed at the current price. Your payment is kept for this book - please contact us.");
+    }
+
     // Padding goes BEFORE the last page: the final PDF page becomes the
     // back cover (Peecho softcover spec), so a trailing blank would print
     // as a white back cover. Profile v3 PDFs carry a real back cover last.
@@ -339,27 +359,13 @@ serve(async (req) => {
         return parsePeechoOrderDetails(await r.json(), { orderId: providerId, orderReference: orderRef });
       } catch { return null; }
     };
-    let quotedTotalMinor: number | null = null;
-    try {
-      const q = await fetch(peechoQuoteUrl(orderUrl), {
-        method: 'POST',
-        signal: AbortSignal.timeout(15_000),
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey, countryCode: address.country, currency: 'GBP', items: [{ offeringId, numberOfPages: pageCount, quantity: 1 }] }),
-      });
-      if (q.ok) quotedTotalMinor = parsePeechoQuoteTotalMinor(await q.json(), { offeringId, numberOfPages: pageCount, quantity: 1, countryCode: address.country, currency: 'GBP' });
-    } catch { quotedTotalMinor = null; }
     const created = await confirmBound();
     const actualMinor = priceToMinorUnits(created?.totalWholesaleIncTaxes ?? null);
     // Cost cap: the provider's wholesale total must stay below the amount
     // the reader actually paid for THIS book, frozen on the payment ledger
     // above - never the current retail config, or every order prints at a
     // loss once the catalogue price moves after checkout.
-    if (quotedTotalMinor !== null && quotedTotalMinor >= paidPence) {
-      await note('Printer wholesale cost reached the retail price - debit refused; reconcile pricing before any retry.');
-      return json(503, { ok: false, error: "Printing can't be completed at the current price. Your payment is kept for this book - please contact us." });
-    }
-    if (quotedTotalMinor === null || !created || created.currency !== 'GBP' || actualMinor === null || actualMinor !== quotedTotalMinor) {
+    if (!created || created.currency !== 'GBP' || actualMinor === null || actualMinor !== quotedTotalMinor) {
       await note('Printer price could not be confirmed against the approved quote before debit - reconcile before any retry.');
       return json(502, { ok: false, error: "The printer's price couldn't be confirmed just now. Your payment is kept for this book - please contact us and we'll complete it." });
     }
