@@ -15,6 +15,7 @@ import { PreviewGenerate } from './PreviewGenerate';
 import { PageEditor } from './PageEditor';
 import { ExportPanel } from './ExportPanel';
 import heroImage from '../assets/storybook-hero.jpg';
+import { PRINT_ORDERS_ENABLED } from '../lib/pricing';
 
 interface StoryGeneratorProps {
   // Guest mode: called when a visitor without an account reaches the paid
@@ -63,6 +64,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   };
 
   // My books: reopen a saved book in the editor, replacing whatever is open.
+  const [returningFromCreate, setReturningFromCreate] = useState(false);
   const [myBooksOpen, setMyBooksOpen] = useState(false);
   const [editorBusy, setEditorBusy] = useState(false);
   const savingBook = useRef<Promise<unknown>>(Promise.resolve());
@@ -96,16 +98,20 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
     return () => clearTimeout(timer);
   }, [user, config, currentStep, editorBusy]);
 
-  // A step change is a new screen: start it at the top. Without this the
-  // old scroll position carries over and the sticky header covers the new
-  // screen's title (desktop header is sticky; mobile is not).
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [currentStep]);
+    if (currentStep === 'setup' && returningFromCreate) {
+      const heading = document.getElementById('make-setup-title');
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: 'start' });
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }, [currentStep, returningFromCreate]);
 
   const handleNext = () => {
     switch (currentStep) {
       case 'setup':
+        setReturningFromCreate(false);
         setStep('preview');
         break;
       case 'preview':
@@ -120,6 +126,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   const handleBack = () => {
     switch (currentStep) {
       case 'preview':
+        setReturningFromCreate(true);
         setStep('setup');
         break;
       case 'edit':
@@ -214,7 +221,10 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
               <img src={heroImage} width="1429" height="804" alt="Two little dragons meet above an open storybook" fetchPriority="high" />
             </figure>
             <a className="make-hero-cta" href="#make-setup-title">Make my book <ArrowDown aria-hidden="true" size={18} /></a>
-            <p className="make-hero-price"><strong>First book free.</strong> Additional books £2.99, PDF included.</p>
+            <p className="make-hero-price">
+              <strong>First book free.</strong> Additional books £2.99, PDF included.
+              {!PRINT_ORDERS_ENABLED && <span className="block">Printed orders aren’t available yet.</span>}
+            </p>
           </section>
         )}
         {currentStep === 'setup' && savedBook && (
@@ -240,6 +250,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
             onNext={handleNext}
             canProceed={canProceedToNext()}
             userId={user?.id ?? null}
+            returningFromCreate={returningFromCreate}
           />
         )}
         
