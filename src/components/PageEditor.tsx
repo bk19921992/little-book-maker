@@ -64,8 +64,16 @@ export const PageEditor: React.FC<PageEditorProps> = ({
   const pagePicker = useRef<HTMLSelectElement>(null);
   const goToPage = (page: number) => {
     setSelectedPage(page);
-    pagePicker.current?.focus({ preventScroll: true });
-    pagePicker.current?.scrollIntoView({ block: 'nearest' });
+    const picker = pagePicker.current;
+    if (!picker) return;
+    picker.focus({ preventScroll: true });
+    const masthead = picker.closest('.make-studio')?.querySelector('.make-masthead');
+    const top = masthead && getComputedStyle(masthead).position === 'sticky'
+      ? Math.max(0, masthead.getBoundingClientRect().bottom) : 0;
+    const rect = picker.getBoundingClientRect();
+    if (rect.top < top + 8 || rect.bottom > window.innerHeight - 8) {
+      picker.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
   };
   const turnPage = (direction: -1 | 1) => {
     const next = selectedIndex + direction;
