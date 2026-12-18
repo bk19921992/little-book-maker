@@ -345,7 +345,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Leave this blank or add names for children you’d like to include.
+              Names are optional. Reloading clears names, custom text and photos.
             </p>
             <div className="flex gap-2">
               <Input

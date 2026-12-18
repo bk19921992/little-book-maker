@@ -21,3 +21,21 @@ for (const [width, height] of [[320, 568], [375, 667], [650, 800], [1280, 900]])
     }
   });
 }
+
+test('reload keeps preset choices private to this tab and omits child names', async ({ page }) => {
+  await page.addInitScript(() => Object.assign(window, { __makeGuest: true }));
+  await page.goto('/app');
+  await page.getByRole('button', { name: /^Bedtime / }).click();
+  await page.getByRole('button', { name: /^Library corner/ }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: /^Friendly dog/ }).click();
+  await page.getByRole('textbox', { name: 'Child name' }).fill('PrivateFixture');
+  await page.getByRole('button', { name: 'Add child' }).click();
+  await expect(page.getByRole('button', { name: 'Remove PrivateFixture' })).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('PrivateFixture');
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Bedtime / })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('button', { name: 'Remove Friendly dog' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove PrivateFixture' })).toHaveCount(0);
+});
