@@ -3,7 +3,6 @@ import { readWebPdfResult } from '../lib/exportSave';
 import React, { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -34,6 +33,7 @@ import { createExportOperationLock, routeExistingExport, type ExportOperation } 
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/context/AuthContext';
 import { continuityReadiness } from '../../supabase/functions/_shared/bookContinuity';
+import './ExportPanel.css';
 
 // Print stays hidden until Phase 5 - the server refuses orders while the flag is off too.
 const PRINT_ENABLED = PRINT_ORDERS_ENABLED;
@@ -113,7 +113,6 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
           printBlockers: response.printBlockers,
         },
       });
-      if (saveStatus === 'saved') toast.success('Web PDF ready and saved to My books.');
     } catch (error) {
       if (current()) {
         const message = exportErrorMessage(error);
@@ -279,44 +278,25 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
-      <div className="make-stage-head flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="export-page max-w-4xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
+      <div className="make-stage-head export-heading flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-2">
-          <p className="make-kicker">04 · Take it home</p>
-          <h1>
-            Export Your Story
-          </h1>
-          <p className="text-lg text-muted-foreground">
-            Download your storybook. Printed orders are coming soon.
-          </p>
+          <p className="make-kicker">04 · Download</p>
+          <h1>Download your book</h1>
+          <p className="text-lg text-muted-foreground">Your PDF is for reading on screen.</p>
+          {!PRINT_ENABLED && <p className="export-print-note">Printed books are coming soon.</p>}
         </div>
-        <Button variant="ghost" onClick={handleCreateAnother} disabled={isExportBusy} className="self-center sm:self-auto">
-          <Package className="w-4 h-4 mr-2" />
-          Create Another Story
-        </Button>
       </div>
 
       {/* PDF Export */}
-      <Card className="story-card">
+      <Card className="story-card export-card">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-primary" />
-            Export PDFs
+            {storyTitle}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary" className="max-w-full whitespace-normal">Web PDF and optional print-layout PDF</Badge>
-              <Badge variant="outline" className="text-story-nature border-story-nature">
-                Owned books can be exported again
-              </Badge>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Generate a PDF for reading on screen. When a trim-size print-layout PDF is available and passes the print checks, you can download it separately.
-            </p>
-          </div>
-
           {imageCheckMessage && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
@@ -349,12 +329,12 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
             </Alert>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 justify-between">
+          <div className="export-actions flex flex-wrap items-center gap-3 justify-between">
             <Button variant="outline" onClick={onBack} disabled={isExportBusy} className="w-full sm:w-auto">
               Back to Editor
             </Button>
 
-            <div className="flex flex-col gap-3 sm:flex-row">
+            <div data-ready={!!config.exports?.webPdfUrl} className="export-download-actions flex flex-col gap-3 sm:flex-row">
               {(!config.exports?.webPdfUrl || webPdfStatus === 'saved') && <Button
                 variant="ghost"
                 onClick={() => {
@@ -362,10 +342,11 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                     downloadFile(config.exports.webPdfUrl, `${storyTitle}-web.pdf`);
                   }
                 }}
+                hidden={!config.exports?.webPdfUrl}
                 disabled={!!exportError || !config.exports?.webPdfUrl}
               >
                 <Download className="w-4 h-4 mr-2" />
-                Download Web PDF
+                Download PDF
               </Button>}
               {config.exports?.printPdfUrl && (
                 <Button variant="outline" onClick={() => {
@@ -392,36 +373,38 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                 ) : (
                   <>
                     <FileText className="w-4 h-4 mr-2" />
-                    Generate PDFs
+                    {config.exports?.webPdfUrl ? 'Prepare again' : 'Prepare PDF'}
                   </>
                 )}
               </Button>
             </div>
           </div>
+          {config.coverImageUrl && <img className="export-cover" referrerPolicy="no-referrer" src={config.coverImageUrl} alt="Book cover illustration" />}
         </CardContent>
       </Card>
 
-      {/* Story Summary */}
+      <Button variant="ghost" onClick={handleCreateAnother} disabled={isExportBusy} className="self-center sm:self-auto">
+          <Package className="w-4 h-4 mr-2" />
+          Create Another Story
+        </Button>
+
+      {/* Book details */}
       <Card className="story-card">
         <CardHeader>
-          <CardTitle>Story Summary</CardTitle>
+          <CardTitle>Book details</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="space-y-1">
-              <div className="text-sm font-medium">Title</div>
-              <div className="text-sm text-muted-foreground break-words">{storyTitle}</div>
-            </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             <div className="space-y-1">
               <div className="text-sm font-medium">Pages</div>
               <div className="text-sm text-muted-foreground">{config.lengthPages} pages</div>
             </div>
             <div className="space-y-1">
-              <div className="text-sm font-medium">Page Size</div>
+              <div className="text-sm font-medium">Page size</div>
               <div className="text-sm text-muted-foreground">{config.pageSize}</div>
             </div>
             <div className="space-y-1">
-              <div className="text-sm font-medium">Reading Level</div>
+              <div className="text-sm font-medium">Reading level</div>
               <div className="text-sm text-muted-foreground">{config.readingLevel}</div>
             </div>
           </div>

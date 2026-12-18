@@ -16,7 +16,7 @@ for (const [width, height] of [[320, 568], [375, 667], [650, 800], [1280, 900]])
       await start.click();
       const heading = page.locator('#make-setup-title');
       await expect(heading).toBeFocused();
-      await expect.poll(() => heading.evaluate(el => el.getBoundingClientRect().top -
+      await expect.poll(() => heading.evaluate(el => el.parentElement!.getBoundingClientRect().top -
         document.querySelector('.make-masthead')!.getBoundingClientRect().bottom)).toBeGreaterThan(0);
     }
   });

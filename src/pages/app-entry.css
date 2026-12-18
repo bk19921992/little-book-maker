@@ -15,7 +15,14 @@ html:root {
   inset: 0;
   z-index: 60;
   overflow: auto;
-  background: #f2efe9;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: #fcf8f0;
 }
 .sprout-auth-overlay-bar {
   max-width: 72rem;
@@ -35,6 +42,8 @@ html:root {
 
 /* Book studio: ink, paper and tomato red, independent of the marketing site. */
 .make-studio {
+  --accent: 96 25% 89%;
+  --accent-foreground: 154 18% 15%;
   --studio-ink: #202e28;
   --studio-paper: #fcf8f0;
   --studio-line: #d8cfbe;
@@ -107,10 +116,10 @@ html:root {
 .make-hero-art img { width: 100%; height: auto; display: block; border-radius: .38rem; }
 .make-setup { max-width: 51rem; margin: 0 auto; padding: 0 1rem; }
 .make-setup-heading { margin-bottom: 1.25rem; }
-.make-setup h2, .make-stage-head h1 { margin: .4rem 0 .6rem; font-size: clamp(2.1rem, 4.3vw, 3.75rem); }
+.make-setup-heading h2, .make-stage-head h1 { margin: .4rem 0 .6rem; font-size: clamp(2.1rem, 4.3vw, 3.75rem); }
 .make-studio main :where(button, input, select, textarea, a, [tabindex]),
 .make-studio #make-setup-title {
-  scroll-margin-top: calc(var(--masthead-height, 0px) + 1rem);
+  scroll-margin-top: calc(var(--masthead-height, 0px) + 2.25rem);
 }
 .make-studio :focus-visible { outline: 3px solid #305b40; outline-offset: 3px; }
 @media (min-width: 640px) and (max-width: 879px) {
@@ -232,7 +241,6 @@ html:root {
   .make-hero-price { grid-row: 6; }
   .make-genre-grid, .make-option-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .make-genre-tile { min-height: 5.75rem; padding: .625rem; }
-  #make-setup-title { scroll-margin-top: 1.5rem; }
   .make-chapter .story-card > div { padding-inline: .9rem; }
   .make-setup-actions > button:last-child { flex: 1; }
 }
@@ -400,4 +408,21 @@ html:root {
 .make-shelf-confirm {
   --destructive: 7 62% 35%;
   --destructive-foreground: 43 70% 97%;
+}
+
+.make-studio .make-book-progress .bg-secondary { background: var(--studio-sage); color: var(--studio-ink); }
+.make-setup .story-card h2, .make-preview .story-card h2 {
+  font: bold 1.45rem/1.2 Georgia, serif;
+  letter-spacing: -.025em;
+  flex-wrap: wrap;
+}
+.make-setup .story-card h2 span { font: 500 .875rem/1.3 Nunito, sans-serif; letter-spacing: normal; }
+.make-preview .story-card .justify-between { gap: .75rem; }
+.make-preview .story-card .justify-between > span:last-child { text-align: right; }
+@media (max-width: 639px) {
+  .make-preview .story-card > div { padding: 1rem; }
+  .make-preview .story-card > div + div { padding-top: 0; }
+  .make-studio .export-heading { padding-bottom: .6rem; }
+  .make-studio .export-page .export-card { margin-top: .8rem; }
+  .make-studio .export-card .export-actions { margin-top: .7rem; }
 }

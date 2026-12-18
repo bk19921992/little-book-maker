@@ -1,3 +1,4 @@
+import type { SetupChapter } from './StoryChoices';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, BookOpen, LogOut } from 'lucide-react';
 import { useAppState } from '../state';
@@ -65,7 +66,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   };
 
   // My books: reopen a saved book in the editor, replacing whatever is open.
-  const [returningFromCreate, setReturningFromCreate] = useState(false);
+  const [setupChapter, setSetupChapter] = useState<SetupChapter | null>(null);
   const [myBooksOpen, setMyBooksOpen] = useState(false);
   const shelfTrigger = useRef<HTMLButtonElement>(null);
   const [editorBusy, setEditorBusy] = useState(false);
@@ -94,7 +95,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
     return save;
   };
   const openSavedBook = (book: StoryConfig) => {
-    setReturningFromCreate(false);
+    setSetupChapter(null);
     updateConfig({ ...book, exports: undefined, coverImageUrl: book.coverImageUrl, coverImageReview: book.coverImageReview, coverStyle: book.coverStyle, continuityReview: book.continuityReview, illustrationRepair: book.illustrationRepair });
     setStep(book.scenePlanDraft ? 'preview' : 'edit');
   };
@@ -120,19 +121,19 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   }, [user, config, currentStep, editorBusy]);
 
   useEffect(() => {
-    if (currentStep === 'setup' && returningFromCreate) {
+    if (currentStep === 'setup' && setupChapter !== null) {
       const heading = document.getElementById('make-setup-title');
       heading?.focus({ preventScroll: true });
       heading?.scrollIntoView({ block: 'start' });
     } else {
       window.scrollTo(0, 0);
     }
-  }, [currentStep, returningFromCreate]);
+  }, [currentStep, setupChapter]);
 
   const handleNext = () => {
     switch (currentStep) {
       case 'setup':
-        setReturningFromCreate(false);
+        setSetupChapter(null);
         setStep('preview');
         break;
       case 'preview':
@@ -147,7 +148,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   const handleBack = () => {
     switch (currentStep) {
       case 'preview':
-        setReturningFromCreate(true);
+        setSetupChapter(2);
         setStep('setup');
         break;
       case 'edit':
@@ -276,7 +277,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
             onNext={handleNext}
             canProceed={canProceedToNext()}
             userId={user?.id ?? null}
-            returningFromCreate={returningFromCreate}
+            initialChapter={setupChapter ?? 0}
           />
         )}
         
@@ -286,6 +287,10 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
             onConfigChange={updateConfig}
             onNext={handleNext}
             onBack={handleBack}
+            onEditChapter={chapter => {
+              setSetupChapter(chapter);
+              setStep('setup');
+            }}
             resume={resuming}
             onResumeHandled={() => setResuming(null)}
             onRequestAuth={onRequestAuth}
@@ -312,7 +317,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
             config={config}
             onConfigChange={updateConfig}
             onReset={() => {
-              setReturningFromCreate(false);
+              setSetupChapter(null);
               resetState();
             }}
             onBack={handleBack}

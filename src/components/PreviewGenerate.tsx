@@ -1,9 +1,10 @@
+import { StoryChoices, type SetupChapter } from './StoryChoices';
+import './create.css';
 import {ScenePlanRepair} from './ScenePlanRepair';
 import {sceneLedgerIssues} from '../../supabase/functions/_shared/sceneLedger';
 import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Loader2, BookOpen, Image, Sparkles, CheckCircle, AlertCircle } from 'lucide-react';
@@ -12,7 +13,7 @@ import { api } from '../api';
 import { pagesNeedingTextFix, validateStoryConfig } from '../lib/validation';
 import { toast } from 'sonner';
 import { saveGuestDraft } from '../state';
-import { andList, coverFallbackNote, previewPageSize, resolveAutoFormat } from '../lib/format';
+import { andList, coverFallbackNote, resolveAutoFormat } from '../lib/format';
 import { imageConfig } from '../lib/imageRequest';
 import { writeResultUpdates } from '../lib/backMatter';
 import { applyJobItems, finishedBookConfig, illustrationTracker, runImageJob } from '../lib/imageJob';
@@ -29,6 +30,7 @@ interface PreviewGenerateProps {
   onConfigChange: (updates: Partial<StoryConfig>) => void;
   onNext: () => void;
   onBack: () => void;
+  onEditChapter: (chapter: SetupChapter) => void;
   // A book whose illustrations were still being made when the page was
   // reloaded: continue its job instead of starting again.
   resume?: GenerationCheckpoint | null;
@@ -44,15 +46,14 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
   onConfigChange,
   onNext,
   onBack,
+  onEditChapter,
   resume,
   onResumeHandled,
   onRequestAuth,
 }) => {
   const [currentStep, setCurrentStep] = useState<GenerationStep>('idle');
-  const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [startTime, setStartTime] = useState<number>(0);
-  const [estimatedTimeRemaining, setEstimatedTimeRemaining] = useState<string>('');
+  const [illustrationStatus, setIllustrationStatus] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
   // Set while an illustration job is unfinished, so a lost connection can
   // be resumed without starting (or paying for) the book again.
@@ -62,28 +63,6 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
   // Set when the illustration job finished with pictures missing: the way
   // forward is the editor's regenerate, not a "complete" claim.
   const [incompleteMissing, setIncompleteMissing] = useState<string[] | null>(null);
-
-  const updateProgress = (newProgress: number) => {
-    setProgress(newProgress);
-    // Simple estimation based on typical generation times
-    if (newProgress > 0 && newProgress < 100) {
-      const estimates = {
-        5: '2-3 minutes', // planning
-        25: '1-2 minutes', // writing  
-        70: '30-60 seconds', // images
-        100: 'Complete!'
-      };
-      const currentEstimate = Object.entries(estimates)
-        .reverse()
-        .find(([threshold]) => newProgress >= parseInt(threshold));
-      
-      if (currentEstimate) {
-        setEstimatedTimeRemaining(currentEstimate[1]);
-      }
-    } else {
-      setEstimatedTimeRemaining('');
-    }
-  };
 
   // Guest preview: plan only. Writing the full text and illustrating are the
   // account-gated paid steps, so visitors without an account stop here with
@@ -97,6 +76,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
     }
     setError(null);
     setIsGenerating(true);
+    setIllustrationStatus('');
     setCurrentStep('planning');
     try {
       const storyId = config.storyId || crypto.randomUUID();
@@ -131,10 +111,9 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
 
       setError(null);
       setIncompleteMissing(null);
-      setStartTime(Date.now());
+      setIllustrationStatus('');
       setCurrentStep('planning');
       setIsGenerating(true);
-      updateProgress(5);
 
       // Give this book an id up front - billing, export and (later) saving
       // key off it. Without it checkout cannot run and export refuses.
@@ -176,13 +155,11 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
         ...formatUpdates,
       });
 
-      updateProgress(25);
       setCurrentStep('writing');
 
       // Step 2: Write the story (optimized for speed)
       toast.info(`Writing ${config.lengthPages} pages...`);
       
-      // Update progress incrementally during writing
       // Send the resolved format: story-write sizes each page's copy to the
       // text band of the page shape actually being printed. (`config` here is
       // this render's snapshot, before the auto-format update above lands.)
@@ -196,7 +173,6 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
       const written = writeResultUpdates(writeResponse);
       onConfigChange(written);
 
-      updateProgress(70);
       setCurrentStep('images');
 
       // Step 3: Illustrations, as a durable server-side job: one image
@@ -233,8 +209,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
         // If that navigation is ever delayed, nothing left behind may claim
         // work is still coming: no spinner, no countdown.
         setCurrentStep('idle');
-        setProgress(0);
-        setEstimatedTimeRemaining('');
+        setIllustrationStatus('');
         onNext();
         return;
       }
@@ -253,8 +228,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
       }
       else toast.error(errorMessage);
       setCurrentStep('idle');
-      setProgress(0);
-      setEstimatedTimeRemaining('');
+      setIllustrationStatus('');
     }
     setIsGenerating(false);
   };
@@ -267,14 +241,12 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
     const tracker = illustrationTracker(total);
     setPendingJob({ jobId, book });
     setCurrentStep('images');
-    setProgress(70);
-    setEstimatedTimeRemaining(`0 of ${total} illustrations finished`);
+    setIllustrationStatus(`0 of ${total} illustrations finished`);
     try {
       const items = await runImageJob(api, jobId, {
         onItem: (item) => {
           tracker.onItem(item);
-          setProgress(70 + Math.round((tracker.finished / total) * 29));
-          setEstimatedTimeRemaining(tracker.label());
+          setIllustrationStatus(tracker.label());
         },
       });
       const result = applyJobItems(pages, items);
@@ -321,12 +293,11 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
           missingBits.push(`${andList(result.failedPages.map((p) => `page ${p}`))} still need${result.failedPages.length > 1 ? '' : 's'} an illustration - regenerate in the editor`);
         }
         if (result.coverFailed) missingBits.push(coverFallbackNote(result.pages.some((p) => p.imageUrl && !p.imageLocked)));
-        setEstimatedTimeRemaining(`Almost there - ${missingBits.join('; ')}.`);
+        setIllustrationStatus(`Almost there - ${missingBits.join('; ')}.`);
       } else {
         setIncompleteMissing(null);
-        updateProgress(100);
         setCurrentStep('complete');
-        setEstimatedTimeRemaining('Complete!');
+        setIllustrationStatus('Complete!');
         toast.success('Your story is ready!');
       }
     } catch (err) {
@@ -379,7 +350,6 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
   useEffect(() => {
     if (!resume) return;
     onResumeHandled?.();
-    setStartTime(Date.now());
     setError(null);
     setIncompleteMissing(null);
     setIsGenerating(true);
@@ -405,19 +375,19 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
   const canProceed = currentStep === 'complete' && config.pages && config.pages.length > 0;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
+    <div className="make-preview max-w-4xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
       <div className="make-stage-head">
         <p className="make-kicker">02 · Create</p>
         <h1>
-          Generate Your Story
+          Bring your story to life
         </h1>
         <p className="text-lg text-muted-foreground">
-          Review your choices, then build the story plan.
+          {isGenerating ? 'We’re working on your book.' : config.scenePlanDraft ? 'Review your plan before continuing.' : 'Check your choices before continuing.'}
         </p>
       </div>
 
       {(config.scenePlanDraft || config.outline) && <ScenePlanRepair config={config} onConfigChange={onConfigChange} />}
-      {config.scenePlanDraft && user && <Button disabled={isGenerating || sceneLedgerIssues(config.scenePlanDraft.outline.sceneLedger,config.lengthPages).length>0} onClick={()=>void generateStory(true)}>Continue saved plan: write text and create illustrations</Button>}
+      {config.scenePlanDraft && user && <Button disabled={isGenerating || sceneLedgerIssues(config.scenePlanDraft.outline.sceneLedger,config.lengthPages).length>0} onClick={()=>void generateStory(true)}>Write and illustrate this plan</Button>}
       {config.scenePlanDraft && !user && (
         <Card className="story-card">
           <CardHeader><CardTitle>Your story plan</CardTitle></CardHeader>
@@ -437,160 +407,22 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
           </CardContent>
         </Card>
       )}
-      {/* Story Configuration Summary */}
-      <Card className="story-card">
-        <CardHeader>
-          <CardTitle>Story Configuration</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div className="space-y-4">
-              <h4 className="font-semibold text-primary">Basic Details</h4>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Children:</span>
-                  <span className="min-w-0 pl-2 text-right text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                    {config.children.length > 0 ? config.children.join(', ') : 'Generic hero'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Story Type:</span>
-                  <span className="text-sm text-muted-foreground">{config.storyType}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Setting:</span>
-                  <span className="text-sm text-muted-foreground">{config.setting}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Theme:</span>
-                  <span className="text-sm text-muted-foreground">{config.themePreset || config.themeCustom || 'Custom'}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <h4 className="font-semibold text-primary">Story Settings</h4>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Length:</span>
-                  <span className="text-sm text-muted-foreground">{config.lengthPages} pages</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Reading Level:</span>
-                  <span className="text-sm text-muted-foreground">{config.readingLevel}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Narration Style:</span>
-                  <span className="text-sm text-muted-foreground">{config.narrationStyle}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Educational Focus:</span>
-                  <span className="text-sm text-muted-foreground">{config.educationalFocus || 'None'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Image Style:</span>
-                  <span className="text-sm text-muted-foreground">
-                    {typeof config.imageStyle === 'string' ? config.imageStyle : config.imageStyle?.other || 'Custom'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium">Page Size:</span>
-                  <span className="text-sm text-muted-foreground">
-                    {previewPageSize(config)}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <h4 className="font-semibold text-primary">Personal Details</h4>
-              <div className="space-y-2">
-                {config.personal.town && (
-                  <div className="flex justify-between">
-                    <span className="text-sm font-medium">Town:</span>
-                    <span className="text-sm text-muted-foreground">{config.personal.town}</span>
-                  </div>
-                )}
-                {config.personal.favouriteToy && (
-                  <div className="flex justify-between">
-                    <span className="text-sm font-medium">Favorite Toy:</span>
-                    <span className="text-sm text-muted-foreground">{config.personal.favouriteToy}</span>
-                  </div>
-                )}
-                {config.personal.favouriteColour && (
-                  <div className="flex justify-between">
-                    <span className="text-sm font-medium">Favorite Color:</span>
-                    <span className="text-sm text-muted-foreground">{config.personal.favouriteColour}</span>
-                  </div>
-                )}
-                {config.personal.pets && (
-                  <div className="flex justify-between">
-                    <span className="text-sm font-medium">Pets:</span>
-                    <span className="text-sm text-muted-foreground">{config.personal.pets}</span>
-                  </div>
-                )}
-                {config.personal.dedication && (
-                  <div className="flex justify-between">
-                    <span className="text-sm font-medium">Dedication:</span>
-                    <span className="text-sm text-muted-foreground italic">"{config.personal.dedication}"</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h4 className="font-semibold text-primary">Characters & Color Palette</h4>
-            </div>
-            <div className="space-y-3">
-              <div className="flex flex-wrap gap-2">
-                <span className="text-sm font-medium">Characters:</span>
-                {config.characters.map((character, index) => (
-                  <Badge key={index} variant="secondary">{character}</Badge>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">Color Palette:</span>
-                {config.palette.map((color, index) => (
-                  <div key={index} className="flex items-center gap-1">
-                    <div 
-                      className="w-4 h-4 rounded border" 
-                      style={{ backgroundColor: color }}
-                    />
-                    <span className="text-xs text-muted-foreground">{color}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
       {/* Generation Progress */}
       {currentStep !== 'idle' && (
         <Card className="story-card border-primary/20">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-primary animate-pulse" />
-              Generating Your Story
+              Your book’s progress
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="space-y-2">
-              <div className="flex justify-between gap-4 text-sm">
-                <span className="shrink-0">Progress</span>
-                <div className="text-right min-w-0 break-words">
-                  <span>{progress}%</span>
-                  {estimatedTimeRemaining && (
-                    <div className="text-xs text-muted-foreground mt-1">
-                      {estimatedTimeRemaining}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <Progress value={progress} className="h-3" />
-            </div>
+            <p role="status" className="font-medium">
+              {currentStep === 'planning' ? 'Planning your story' :
+                currentStep === 'writing' ? 'Writing your pages' :
+                currentStep === 'complete' ? 'Ready to review' :
+                illustrationStatus || 'Preparing illustrations'}
+            </p>
 
             <div className="grid gap-4">
               {/* Planning Step */}
@@ -603,9 +435,9 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
                   <div className="w-5 h-5 rounded-full border-2 border-muted" />
                 )}
                 <div>
-                  <div className="font-medium">Planning Story</div>
+                  <div className="font-medium">Story plan</div>
                   <div className="text-sm text-muted-foreground">
-                    Creating outline and style guide
+                    Choosing the scenes and how they’ll look
                   </div>
                 </div>
               </div>
@@ -620,7 +452,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
                   <div className="w-5 h-5 rounded-full border-2 border-muted" />
                 )}
                 <div>
-                  <div className="font-medium">Writing Pages</div>
+                  <div className="font-medium">Story text</div>
                   <div className="text-sm text-muted-foreground">
                     Crafting {config.lengthPages} pages of story
                   </div>
@@ -637,9 +469,9 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
                   <div className="w-5 h-5 rounded-full border-2 border-muted" />
                 )}
                 <div>
-                  <div className="font-medium">Creating Illustrations</div>
+                  <div className="font-medium">Pictures</div>
                   <div className="text-sm text-muted-foreground">
-                    Generating beautiful {typeof config.imageStyle === 'string' ? config.imageStyle.toLowerCase() : 'custom'} artwork
+                    Creating {typeof config.imageStyle === 'string' ? config.imageStyle.toLowerCase() : 'custom'} artwork
                   </div>
                 </div>
               </div>
@@ -647,6 +479,11 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
           </CardContent>
         </Card>
       )}
+
+      <StoryChoices config={config} onEdit={
+        currentStep === 'idle' && !isGenerating && !pendingJob && !config.scenePlanDraft &&
+        !config.outline && !config.pages?.length ? onEditChapter : undefined
+      } />
 
       {/* Error Display */}
       {error && (
@@ -656,13 +493,13 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
         </Alert>
       )}
 
-      {/* Story Preview */}
+      {/* Story preview */}
       {config.pages && config.pages.length > 0 && (
         <Card className="story-card">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BookOpen className="w-5 h-5 text-primary" />
-              Story Preview
+              Story preview
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -721,9 +558,9 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
       </Dialog>
 
       {/* Action Buttons */}
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+      <div data-dock={!isGenerating && !(config.scenePlanDraft && user)} className="make-preview-actions flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
         <Button variant="outline" onClick={onBack} className="w-full sm:w-auto">
-          Back to Setup
+          Back to setup
         </Button>
         
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -770,7 +607,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
               className="px-8 py-3 text-lg font-medium animate-gentle-bounce"
             >
               <Sparkles className="w-5 h-5 mr-2" />
-              Create your free account to bring it to life
+              Create an account to continue
             </Button>
           )}
           

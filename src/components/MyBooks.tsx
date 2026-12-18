@@ -104,7 +104,9 @@ export const MyBooks: React.FC<MyBooksProps> = ({ open, userId, onOpenChange, on
         shelfTitle.current?.focus({ preventScroll: true });
       }} onCloseAutoFocus={event => {
         event.preventDefault();
-        onReturnFocus();
+        // A book can open before the shelf exit animation finishes.
+        // Keep focus if the reader has already moved to an editor control.
+        if (!document.activeElement?.closest('.make-studio main')) onReturnFocus();
       }}>
         <DialogHeader className="make-shelf-header">
           <p className="make-shelf-kicker">The Children’s Library</p>
