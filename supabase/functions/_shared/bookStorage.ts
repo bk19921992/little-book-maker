@@ -7,6 +7,10 @@ export const bookPdfPath = (userId: string, storyId: string, kind: 'web' | 'prin
 // How long export download links stay valid; My books signs fresh ones.
 export const PDF_LINK_SECONDS = 7 * 24 * 60 * 60
 
+// A definitive rejection of the FIRST upload means this export did not
+// persist a PDF. Network errors and failures after that upload are ambiguous.
+export class PdfUploadRejected extends Error {}
+
 // Store an export's PDFs on the customer's account and record them on the
 // book (creating the row if the book was never saved). Service role only:
 // customers cannot write PDFs or these columns. Returns signed download links.
@@ -21,7 +25,13 @@ export async function storeBookPdfs(
   const kinds = (['web', 'print'] as const).filter((kind) => pdfs[kind])
   for (const kind of kinds) {
     const { error } = await db.storage.from(BOOKS_BUCKET).upload(paths[kind], new Blob([pdfs[kind] as unknown as BlobPart], { type: 'application/pdf' }), { upsert: true, contentType: 'application/pdf' })
-    if (error) throw error
+    if (error) {
+      const status = Number((error as { statusCode?: unknown }).statusCode);
+      if (kind === 'web' && [400, 401, 403, 404, 413, 415, 422].includes(status)) {
+        throw new PdfUploadRejected(error.message);
+      }
+      throw error;
+    }
   }
   const now = new Date().toISOString()
   const { data: existing, error: readError } = await db.from('books').select('story_id').eq('user_id', userId).eq('story_id', storyId).maybeSingle()

@@ -41,7 +41,7 @@ export const api = {
   // window.__exportMode = 'block' simulates the server's fail-closed 422.
   exportPDF: async () => {
     if (w().__exportMode === 'block') throw new Error('Page 2 needs a picture before exporting.');
-    return { webPdfUrl: 'https://stub.invalid/web.pdf', printPdfUrl: 'https://stub.invalid/print.pdf' };
+    return { webPdfUrl: 'https://stub.invalid/web.pdf', printPdfUrl: 'https://stub.invalid/print.pdf', saved: true, saveStatus: 'saved' };
   },
   createPrintOrder: async () => { throw new Error('Print ordering is not available yet.'); },
 };

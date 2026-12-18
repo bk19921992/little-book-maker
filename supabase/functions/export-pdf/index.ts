@@ -8,7 +8,7 @@ import { AuthError, requireUser, serviceClient, unauthorisedResponse } from "../
 import { getCorsHeaders } from "../_shared/cors.ts";
 import { coverSubtitle, coverTitle, fitCoverSubtext, fitCoverTitle, isAccentChar, layoutBand, layoutCoverTitle, normaliseTypography, SAFE, sanitiseCoverTitle, SUBTEXT_READABLE_MIN, TEXT_MEASURE, TITLE_READABLE_MIN, typesetVerse, wrapToMeasure } from "./typeset.ts";
 import { formatLineCapacity } from "../_shared/textContract.ts";
-import { storeBookPdfs } from "../_shared/bookStorage.ts";
+import { PdfUploadRejected, storeBookPdfs } from "../_shared/bookStorage.ts";
 import { containFit, coverTextBlockBottom, DPI_MINIMUM, DPI_RECOMMENDED, dpiCheck, effectiveDpi, exportBlockers, GUTTER_PT, MIN_PRINT_PAGES, PRINT_PROFILE_MARKER, printPlacement, resolveCoverPalette, SAFE_MARGIN_PT } from "./printSpec.ts";
 import { blurbSignOff, fallbackBlurb, validateBlurb } from "../_shared/blurb.ts";
 import { validateTitle } from "../_shared/title.ts";
@@ -1924,13 +1924,16 @@ serve(async (req) => {
     let webPdfUrl: string;
     let printPdfUrl: string | null;
     let saved = false;
+    let saveStatus: 'saved' | 'not_saved' | 'unknown' = 'unknown';
     try {
       const title = config.children?.length ? `${config.children.join(' & ')}'s Story` : 'My Story';
       const links = await storeBookPdfs(serviceClient(), user.id, storyId, print ? { web: web.bytes, print: print.bytes } : { web: web.bytes }, title);
       webPdfUrl = links.webUrl;
       printPdfUrl = links.printUrl ?? null;
       saved = true;
+      saveStatus = 'saved';
     } catch (storageError) {
+      if (storageError instanceof PdfUploadRejected) saveStatus = 'not_saved';
       console.error('Storing PDFs failed; returning them inline instead:', storageError);
       // Convert in bounded chunks; spreading the entire illustrated PDF overflows the call stack.
       const toBase64 = (bytes: Uint8Array): string => {
@@ -1950,6 +1953,7 @@ serve(async (req) => {
         webPdfUrl,
         printPdfUrl,
         saved,
+        saveStatus,
         webFilename: `${config.children?.join('-') || 'story'}-web.pdf`,
         printFilename: print ? `${config.children?.join('-') || 'story'}-print.pdf` : null,
         pageCount: web.pageCount,
