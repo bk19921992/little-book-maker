@@ -217,33 +217,43 @@ export const PageEditor: React.FC<PageEditorProps> = ({
   };
 
   return (
-    <div className="max-w-6xl mx-auto p-6 space-y-8 animate-fade-in">
-      <div className="text-center space-y-4">
-        <h1 className="text-4xl font-display font-bold text-gradient">
+    <div className="max-w-6xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
+      <div className="make-stage-head">
+        <p className="make-kicker">03 · Review</p>
+        <h1>
           Edit Your Story
         </h1>
         <p className="text-lg text-muted-foreground">
-          Review the words and pictures before reading together.
+          Read the book through, then polish the words and pictures.
         </p>
         <StoryReader title={config.title} pages={pages} outline={config.outline} startPage={selectedPage}>
           <Button type="button" variant="outline"><BookOpen aria-hidden="true" /> Read from page {selectedPage}</Button>
         </StoryReader>
       </div>
 
-      <div className="story-card space-y-2 p-4">
-        <Label htmlFor="editor-book-title">Book title</Label>
-        <Input
-          id="editor-book-title"
-          value={config.title ?? ''}
-          maxLength={80}
-          disabled={illustrationControlsLocked}
-          onChange={(event) => onConfigChange({ title: event.target.value, exports: undefined })}
-          aria-describedby="editor-book-title-hint"
-        />
-        <p id="editor-book-title-hint" className="text-sm text-muted-foreground">
-          Changes the front cover and title page. Review the updated book before exporting a new PDF.
-        </p>
-      </div>
+      <section aria-label="Book title and cover" className="story-card grid gap-4 p-4 sm:grid-cols-2 sm:gap-6">
+        <div className="min-w-0 space-y-2">
+          <Label htmlFor="editor-book-title">Book title</Label>
+          <Input
+            id="editor-book-title"
+            value={config.title ?? ''}
+            maxLength={80}
+            disabled={illustrationControlsLocked}
+            onChange={(event) => onConfigChange({ title: event.target.value, exports: undefined })}
+            aria-describedby="editor-book-title-hint"
+          />
+          <p id="editor-book-title-hint" className="text-sm text-muted-foreground">
+            Changes the front cover and title page. Review the updated book before exporting a new PDF.
+          </p>
+        </div>
+        {config.coverImageUrl && (
+          <figure className="make-cover-proof">
+            <figcaption className="make-kicker">Cover artwork</figcaption>
+            <p>{config.title || 'Your story'}</p>
+            <img src={config.coverImageUrl} alt="Current cover illustration" referrerPolicy="no-referrer" />
+          </figure>
+        )}
+      </section>
 
       {(missingPages.length > 0 || missingCover || hasIllustrationRepair || illustrationMessage) && (
         <section className="story-card space-y-3 p-4" aria-label="Illustration jobs">
@@ -310,6 +320,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                   <button
                     key={page.page}
                     onClick={() => setSelectedPage(page.page)}
+                    aria-current={selectedPage === page.page ? 'page' : undefined}
                     className={`
                       w-full p-3 rounded-lg text-left transition-all
                       ${selectedPage === page.page 
@@ -357,8 +368,8 @@ export const PageEditor: React.FC<PageEditorProps> = ({
               {/* Text Editor */}
               <Card className="story-card">
                 <CardHeader>
-                  <CardTitle className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                  <CardTitle className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <Edit3 className="w-5 h-5 text-primary" />
                       Page {currentPage.page} Text
                       {chapterStartingAt(config.outline, currentPage.page) && (

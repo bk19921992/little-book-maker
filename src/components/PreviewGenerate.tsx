@@ -405,13 +405,14 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
   const canProceed = currentStep === 'complete' && config.pages && config.pages.length > 0;
 
   return (
-    <div className="max-w-4xl mx-auto p-6 space-y-8 animate-fade-in">
-      <div className="text-center space-y-4">
-        <h1 className="text-4xl font-display font-bold text-gradient">
+    <div className="max-w-4xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
+      <div className="make-stage-head">
+        <p className="make-kicker">02 · Create</p>
+        <h1>
           Generate Your Story
         </h1>
         <p className="text-lg text-muted-foreground">
-          Let's bring your story to life with words and pictures
+          Review your choices, then build the story plan.
         </p>
       </div>
 
@@ -448,7 +449,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
               <div className="space-y-2">
                 <div className="flex justify-between">
                   <span className="text-sm font-medium">Children:</span>
-                  <span className="text-sm text-muted-foreground">
+                  <span className="min-w-0 pl-2 text-right text-sm text-muted-foreground [overflow-wrap:anywhere]">
                     {config.children.length > 0 ? config.children.join(', ') : 'Generic hero'}
                   </span>
                 </div>

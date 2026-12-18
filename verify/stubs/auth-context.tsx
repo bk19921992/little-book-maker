@@ -1,8 +1,9 @@
 import React, { ReactNode } from 'react';
-// Harness stub: a signed-in user, no session machinery.
+// Harness stub: signed in unless the test explicitly selects a guest.
 export const AuthProvider = ({ children }: { children: ReactNode }) => <>{children}</>;
 export const useAuth = () => ({
-  user: { id: 'verify-user', email: 'verify@example.invalid' } as any,
+  user: (window as Window & { __makeGuest?: boolean }).__makeGuest
+    ? null : { id: 'verify-user', email: 'verify@example.invalid' },
   loading: false,
   mode: 'sign-in' as const,
   error: null,

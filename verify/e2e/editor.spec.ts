@@ -119,7 +119,19 @@ test('scene-valid saved book: regenerate, continuity review, free export', async
     outline: outline(true),
   } });
 
-  await openBookFromMyBooks(page);
+  // Simulate returning to setup before opening a different book. The
+  // signed-in sticky masthead wraps at this width; it must not hide focus.
+  await page.setViewportSize({ width: 650, height: 800 });
+  await fillSetup(page, false);
+  await page.getByRole('button', { name: 'Back to Setup' }).click();
+  const look = page.getByRole('heading', { name: 'Give it a look of its own' });
+  await expect(look).toBeFocused();
+  const masthead = await page.getByRole('banner').boundingBox();
+  const title = await look.boundingBox();
+  expect(title!.y).toBeGreaterThanOrEqual(masthead!.y + masthead!.height);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole('button', { name: 'My books' }).click();
+  await expect(page.getByText("Alex's Adventure Story")).toBeVisible();
   await page.getByRole('button', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'Edit Your Story' })).toBeVisible();
   await expect(page.getByText('Fix these pages before exporting.')).toHaveCount(0);
@@ -165,6 +177,9 @@ test('scene-valid saved book: regenerate, continuity review, free export', async
   // Let the checkout dialog finish closing before judging pixels.
   await expect(page.getByText('Your first book is free.', { exact: false })).toHaveCount(0);
   await page.screenshot({ path: 'verify/e2e/out/05-export-success.png' });
+  await page.getByRole('button', { name: 'Create Another Story' }).click();
+  await expect(page.getByRole('heading', { name: 'What story shall we tell?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Give it a look of its own' })).toHaveCount(0);
 });
 
 test('mobile editor: blockers and review usable at 390px', async ({ page }) => {
@@ -265,17 +280,19 @@ test('guided continuity repair unblocks pictures on a scene-less book, originals
   expect((await page.evaluate(() => (window as any).__calls ?? [])).length).toBeGreaterThan(0);
 });
 
-const fillSetup = async (page: Page) => {
+const fillSetup = async (page: Page, startGeneration = true) => {
   await page.goto('/app');
+  await page.getByRole('button', { name: /^Adventure / }).click();
+  await page.getByRole('button', { name: /Enchanted forest/ }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Child name').fill('Alex');
   await page.getByLabel('Add child').click();
-  await page.getByRole('button', { name: /Adventure/ }).first().click();
-  await page.getByRole('button', { name: /Calm pastels/ }).click();
-  await page.getByRole('button', { name: /Enchanted forest/ }).click();
   await page.getByLabel('Custom character').fill('Pip the dog');
   await page.getByLabel('Add character').click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: /Calm pastels/ }).click();
   await page.getByRole('button', { name: 'Create My Story' }).click({ force: true }); // gentle-bounce animation never reads "stable"
-  await page.getByRole('button', { name: 'Generate Story' }).click({ force: true });
+  if (startGeneration) await page.getByRole('button', { name: 'Generate Story' }).click({ force: true });
 };
 
 test('setup-to-editor: scene-less planner answer preserves the draft, starts nothing paid', async ({ page }) => {

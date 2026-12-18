@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, LogOut } from 'lucide-react';
+import { ArrowDown, BookOpen, LogOut } from 'lucide-react';
 import { useAppState } from '../state';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import { PreviewGenerate } from './PreviewGenerate';
 import { PageEditor } from './PageEditor';
 import { ExportPanel } from './ExportPanel';
 import heroImage from '../assets/storybook-hero.jpg';
+import { PRINT_ORDERS_ENABLED } from '../lib/pricing';
 
 interface StoryGeneratorProps {
   // Guest mode: called when a visitor without an account reaches the paid
@@ -63,6 +64,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   };
 
   // My books: reopen a saved book in the editor, replacing whatever is open.
+  const [returningFromCreate, setReturningFromCreate] = useState(false);
   const [myBooksOpen, setMyBooksOpen] = useState(false);
   const [editorBusy, setEditorBusy] = useState(false);
   const savingBook = useRef<Promise<unknown>>(Promise.resolve());
@@ -72,6 +74,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
     return save;
   };
   const openSavedBook = (book: StoryConfig) => {
+    setReturningFromCreate(false);
     updateConfig({ ...book, exports: undefined, coverImageUrl: book.coverImageUrl, coverImageReview: book.coverImageReview, coverStyle: book.coverStyle, continuityReview: book.continuityReview, illustrationRepair: book.illustrationRepair });
     setStep(book.scenePlanDraft ? 'preview' : 'edit');
   };
@@ -96,16 +99,20 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
     return () => clearTimeout(timer);
   }, [user, config, currentStep, editorBusy]);
 
-  // A step change is a new screen: start it at the top. Without this the
-  // old scroll position carries over and the sticky header covers the new
-  // screen's title (desktop header is sticky; mobile is not).
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [currentStep]);
+    if (currentStep === 'setup' && returningFromCreate) {
+      const heading = document.getElementById('make-setup-title');
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: 'start' });
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }, [currentStep, returningFromCreate]);
 
   const handleNext = () => {
     switch (currentStep) {
       case 'setup':
+        setReturningFromCreate(false);
         setStep('preview');
         break;
       case 'preview':
@@ -120,6 +127,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   const handleBack = () => {
     switch (currentStep) {
       case 'preview':
+        setReturningFromCreate(true);
         setStep('setup');
         break;
       case 'edit':
@@ -132,9 +140,9 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   };
 
   return (
-    <div className="min-h-screen bg-gradient-soft">
+    <div className="make-studio min-h-screen" data-signed-in={!!user}>
       {/* Header */}
-      <header className="border-b bg-background/80 backdrop-blur-sm sm:sticky sm:top-0 z-50">
+      <header className="make-masthead sm:sticky sm:top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-4">
           <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
             <div className="flex items-center gap-2 sm:gap-3">
@@ -168,7 +176,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
               </div>
             )}
 
-            <nav aria-label="Book progress" className="w-full sm:w-auto">
+            <nav aria-label="Book progress" className="make-book-progress w-full sm:w-auto">
               <ol className="flex items-center gap-1 sm:gap-2">
                 {[
                   { key: 'setup', label: 'Set up' },
@@ -206,14 +214,18 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
       {/* Main Content */}
       <main className="py-6 sm:py-8">
         {currentStep === 'setup' && (
-          <section aria-label="Before you start" className="max-w-4xl mx-auto px-4 sm:px-6 mb-6">
-            <div className="flex items-center gap-4 rounded-2xl border bg-background p-4 sm:p-5">
-              <img src={heroImage} width="1429" height="804" alt="" className="hidden sm:block w-28 rounded-xl shrink-0" />
-              <div className="min-w-0">
-                <p className="font-display text-lg font-semibold">A story to make your own</p>
-                <p className="mt-1 text-sm text-muted-foreground">Choose the characters and setting, review the story, then download a PDF. Your first book is free. Each additional book, PDF included, costs £2.99. Printed orders are not available yet.</p>
-              </div>
-            </div>
+          <section aria-labelledby="make-hero-title" className="make-hero">
+            <p className="make-kicker">The Children’s Library · Book studio</p>
+            <h1 id="make-hero-title">Little books.<br />Big adventures.</h1>
+            <p className="make-hero-description">Make a story that could only be theirs. Choose a world, meet the characters and turn it into a picture book to read together.</p>
+            <figure className="make-hero-art">
+              <img src={heroImage} width="1429" height="804" alt="Two little dragons meet above an open storybook" fetchPriority="high" />
+            </figure>
+            <a className="make-hero-cta" href="#make-setup-title">Make my book <ArrowDown aria-hidden="true" size={18} /></a>
+            <p className="make-hero-price">
+              <strong>First book free.</strong> Additional books £2.99, PDF included.
+              {!PRINT_ORDERS_ENABLED && <span className="block">Printed orders aren’t available yet.</span>}
+            </p>
           </section>
         )}
         {currentStep === 'setup' && savedBook && (
@@ -239,6 +251,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
             onNext={handleNext}
             canProceed={canProceedToNext()}
             userId={user?.id ?? null}
+            returningFromCreate={returningFromCreate}
           />
         )}
         
@@ -273,14 +286,17 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
           <ExportPanel
             config={config}
             onConfigChange={updateConfig}
-            onReset={resetState}
+            onReset={() => {
+              setReturningFromCreate(false);
+              resetState();
+            }}
             onBack={handleBack}
           />
         )}
       </main>
 
       {/* Footer */}
-      <footer className="border-t bg-background/50 py-6 sm:py-8 mt-12 sm:mt-16">
+      <footer className="make-footer border-t py-6 sm:py-8 mt-12 sm:mt-16">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 text-center text-muted-foreground">
           <p className="text-sm sm:text-base">Little books. Made for reading together.</p>
         </div>
