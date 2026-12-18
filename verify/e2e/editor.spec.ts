@@ -457,13 +457,17 @@ test('guided repair: slug-collision names refused; saved ledger survives reload'
 for (const width of [320, 375, 650, 1280]) {
   test(`working edition: page jump, reading mode and return remain usable on a 24-page book at ${width}px`, async ({ page }) => {
     const height = width === 320 ? 568 : 640;
-    const bookTitle = width === 320 ? 'Star'.repeat(20) : 'A walk with a friendly dragon';
+    const bookTitle = width === 320 ? 'W'.repeat(80) : 'A walk with a friendly dragon';
     await page.setViewportSize({ width, height });
     await page.addInitScript(({ cfg }) => Object.assign(window, { __bookRows: [{
       story_id: 'page-studio', title: cfg.title, updated_at: '2026-10-30T09:00:00Z',
       exported_at: null, web_pdf_path: null, print_pdf_path: null, config: cfg,
     }] }), { cfg: {
       ...baseConfig, storyId: 'page-studio', title: bookTitle, lengthPages: 24,
+      outline: { pages: [], chapters: [
+        { number: 1, title: 'The lantern', startPage: 1, endPage: 23 },
+        { number: 2, title: 'The last star', startPage: 24, endPage: 24 },
+      ] },
       pages: Array.from({ length: 24 }, (_, i) => ({
         page: i + 1, text: `${VALID}\nPage ${i + 1} proof.`, imagePath: `fixture/page-${i + 1}.svg`,
       })),
@@ -508,11 +512,19 @@ for (const width of [320, 375, 650, 1280]) {
     await expect(select).toHaveValue('23');
     await page.getByRole('button', { name: 'Read from page 23' }).click();
     const reader = page.getByRole('dialog', { name: bookTitle });
-    const readingPane = reader.getByRole('article', { name: 'Story page' });
+    const readingPane = reader.getByRole('article');
+    const readingStatus = reader.getByRole('status');
+    await expect(readingPane).toHaveAccessibleName('Page 23 of 24');
+    await expect(readingStatus).toContainText('Chapter 1 · The lantern');
     await expect(readingPane).toBeFocused();
     await expect(reader.getByText(/Page 23 proof/)).toBeVisible();
     await expect(reader.getByRole('button', { name: 'Next page' })).toBeInViewport({ ratio: 1 });
     if (width === 320) {
+      const title = reader.getByRole('heading', { name: bookTitle });
+      await title.focus();
+      await page.keyboard.press('End');
+      await expect.poll(() => title.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+      await expect(reader.getByRole('button', { name: 'Next page' })).toBeInViewport({ ratio: 1 });
       await reader.getByRole('button', { name: 'Larger text' }).click();
       await readingPane.focus();
       await readingPane.evaluate(el => { el.scrollTop = el.scrollHeight; });
@@ -524,6 +536,8 @@ for (const width of [320, 375, 650, 1280]) {
       await reader.getByRole('button', { name: 'Next page' }).click();
     }
     await expect(reader.getByText(/Page 24 proof/)).toBeVisible();
+    await expect(readingPane).toHaveAccessibleName('Page 24 of 24');
+    await expect(readingStatus).toContainText('Chapter 2 · The last star');
     const readerPrevious = reader.getByRole('button', { name: 'Previous', exact: true });
     await readerPrevious.focus();
     for (let i = 0; i < 23; i++) await page.keyboard.press('ArrowLeft');

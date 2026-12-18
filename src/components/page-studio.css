@@ -18,10 +18,9 @@
 }
 
 .make-reading-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  overflow: hidden;
+  max-block-size: min(25dvh, 5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .make-read-plate { border-bottom: 1px solid #ded0b7; }

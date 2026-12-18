@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { ArrowLeft, ArrowRight, RotateCcw, Type } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { chapterStartingAt } from '@/lib/chapters';
+import { chapterForPage } from '@/lib/chapters';
 import type { StoryOutline, StoryPage } from '@/types';
 
 interface StoryReaderProps {
@@ -30,7 +30,8 @@ export function StoryReader({ title, pages, outline, startPage = 1, children }: 
   const position = Math.min(index, last);
   const page = pages[position];
   const illustration = page.imageLocked ? undefined : page.imageUrl;
-  const chapter = chapterStartingAt(outline, page.page);
+  const chapter = chapterForPage(outline, page.page);
+  const pageLabel = `Page ${position + 1} of ${pages.length}`;
   const turn = (next: number) => {
     const destination = Math.max(0, Math.min(next, last));
     if (destination === 0 && document.activeElement === previousPageButton.current) {
@@ -58,7 +59,7 @@ export function StoryReader({ title, pages, outline, startPage = 1, children }: 
         }}
       >
         <div className="make-reading-header flex min-w-0 items-center gap-2 border-b py-2 pl-4 pr-16 sm:pl-6">
-          <DialogTitle className="make-reading-title min-w-0 flex-1 font-serif text-xl [overflow-wrap:anywhere]">{title || 'Your story'}</DialogTitle>
+          <DialogTitle tabIndex={0} className="make-reading-title min-w-0 flex-1 font-serif text-xl [overflow-wrap:anywhere]">{title || 'Your story'}</DialogTitle>
           <DialogDescription className="sr-only">Use the previous and next buttons or the left and right arrow keys to turn pages.</DialogDescription>
           <Button type="button" variant="ghost" className="h-11 px-3" aria-label="Larger text" aria-pressed={large}
             onClick={() => setLarge(value => !value)}>
@@ -66,7 +67,7 @@ export function StoryReader({ title, pages, outline, startPage = 1, children }: 
           </Button>
         </div>
         <div className="min-h-0 min-w-0">
-          <article ref={readingPane} aria-label="Story page" tabIndex={0} className="make-read-spread h-full overflow-y-auto overscroll-contain focus-visible:outline-offset-[-3px]">
+          <article ref={readingPane} aria-label={pageLabel} tabIndex={0} className="make-read-spread h-full overflow-y-auto overscroll-contain focus-visible:outline-offset-[-3px]">
             <div className={`make-read-leaves ${illustration ? 'make-read-with-art' : ''}`} >
               {illustration && (
                 <figure className="make-read-plate">
@@ -75,7 +76,7 @@ export function StoryReader({ title, pages, outline, startPage = 1, children }: 
                 </figure>
               )}
               <div className="make-read-words min-w-0 [overflow-wrap:anywhere]">
-                {chapter && <h3 className="mb-5 font-serif text-2xl font-semibold">Chapter {chapter.number} · {chapter.title}</h3>}
+                {chapter?.startPage === page.page && <h3 className="mb-5 font-serif text-2xl font-semibold">Chapter {chapter.number} · {chapter.title}</h3>}
                 <p className={`whitespace-pre-line font-serif leading-relaxed ${large ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-3xl'}`}>
                   {page.text}
                 </p>
@@ -84,7 +85,10 @@ export function StoryReader({ title, pages, outline, startPage = 1, children }: 
           </article>
         </div>
         <div className="make-reading-footer border-t">
-          <p aria-live="polite" aria-atomic="true" className="make-reading-label pt-2 text-center">Page {position + 1} of {pages.length}</p>
+          <p role="status" aria-atomic="true" className="make-reading-label pt-2 text-center">
+            <span>{pageLabel}</span>
+            {chapter && <span className="sr-only">, Chapter {chapter.number} · {chapter.title}</span>}
+          </p>
           <div className="flex items-center justify-between gap-2 p-3 sm:px-6">
             <Button ref={previousPageButton} type="button" className="h-11 px-3" variant="outline" disabled={!position} onClick={() => turn(position - 1)}>
               <ArrowLeft aria-hidden="true" /> Previous
