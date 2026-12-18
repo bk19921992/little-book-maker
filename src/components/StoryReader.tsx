@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { ArrowLeft, ArrowRight, RotateCcw, Type } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -17,6 +17,7 @@ interface StoryReaderProps {
 export function StoryReader({ title, pages, outline, startPage = 1, children }: StoryReaderProps) {
   const [index, setIndex] = useState(0);
   const [large, setLarge] = useState(false);
+  const nextPageButton = useRef<HTMLButtonElement>(null);
   if (!pages.length) return null;
 
   const last = pages.length - 1;
@@ -71,10 +72,13 @@ export function StoryReader({ title, pages, outline, startPage = 1, children }: 
         <div className="make-reading-footer border-t">
           <div className="h-1 bg-[#e3e8d9]"><div className="h-full bg-[#52704f]" style={{ width: `${100 * (position + 1) / pages.length}%` }} /></div>
           <div className="flex items-center justify-between gap-2 p-3 sm:px-6">
-            <Button type="button" className="h-11 px-3" variant="outline" disabled={!position} onClick={() => turn(position - 1)}>
+            <Button type="button" className="h-11 px-3" variant="outline" disabled={!position} onClick={() => {
+                if (position === 1) nextPageButton.current?.focus();
+                turn(position - 1);
+              }}>
               <ArrowLeft aria-hidden="true" /> Previous
             </Button>
-            <Button type="button" className="h-11 px-3" onClick={() => turn(position === last ? 0 : position + 1)}>
+            <Button ref={nextPageButton} type="button" className="h-11 px-3" onClick={() => turn(position === last ? 0 : position + 1)}>
               {position === last ? <>Read again <RotateCcw aria-hidden="true" /></> : <>Next page <ArrowRight aria-hidden="true" /></>}
             </Button>
           </div>
