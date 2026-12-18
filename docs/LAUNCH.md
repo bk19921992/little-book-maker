@@ -94,14 +94,14 @@ For the full-page placement in the print PDF, the current source sizes give
 the following effective resolution and visible source area. Framed art has
 its own DPI based on the physical draw size.
 
-| Trim format | Source pixels | Effective DPI | Source area visible | Minimum page-proportioned pixels for 300 DPI |
-| --- | --- | ---: | ---: | --- |
-| A5 portrait | 1024 × 1536 | 176 | 95% | 1749 × 2481 |
-| A4 portrait | 1024 × 1536 | 124 | 94% | 2481 × 3508 |
-| A4 landscape | 1536 × 1024 | 124 | 94% | 3508 × 2481 |
-| 210 mm square | 1024 × 1024 | 124 | 100% | 2481 × 2481 |
+| Trim format | Source pixels | Effective DPI | Source area visible | 150 DPI minimum | 300 DPI target |
+| --- | --- | ---: | ---: | --- | --- |
+| A5 portrait | 1024 × 1536 | 176 | 95% | 875 × 1241 | 1749 × 2481 |
+| A4 portrait | 1024 × 1536 | 124 | 94% | 1241 × 1754 | 2481 × 3508 |
+| A4 landscape | 1536 × 1024 | 124 | 94% | 1754 × 1241 | 3508 × 2481 |
+| 210 mm square | 1024 × 1024 | 124 | 100% | 1241 × 1241 | 2481 × 2481 |
 
-The 300 DPI pixel counts are geometric minimums rounded up on each axis.
+The pixel counts are geometric minimums rounded up on each axis.
 They do not establish which sizes a model accepts. Resampling a smaller
 source cannot add native detail. Print checkout and ordering remain off.
 
@@ -151,12 +151,10 @@ printing is live.
 
 ## Known limits
 
-- **Picture resolution.** Pictures are made at 1024x1536 / 1536x1024 px.
-  In print that is about 169 dpi at A5 (acceptable) and 120 dpi at A4, the
-  square and A4 landscape (below the 150 dpi floor; export QA fails them).
-  Sharp larger formats need AI upscaling of each picture (e.g. a Real-ESRGAN
-  service), which sends customers' pictures to another processor: a privacy
-  and cost decision. Until then, sell prints at A5.
+- **Picture resolution.** See the native artwork table above. Confirm the
+  generation and reference-edit provider supports the required dimensions,
+  then test effective DPI after placement and bleed at the final print size.
+  Keep print ordering disabled, including for A5.
 - **No receipts or refund flow** in the app (Stripe can email receipts:
   Settings -> Emails -> Successful payments).
 - **Subscriptions** are priced but switched off (`SUBSCRIPTIONS_ENABLED`).
