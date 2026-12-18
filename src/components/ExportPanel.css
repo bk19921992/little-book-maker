@@ -1,46 +1,21 @@
-.export-page {
-  --export-paper: #fbf7ef;
-  --export-ink: #293c32;
-  --export-rust: #a84f35;
-  color: var(--export-ink);
-}
-.export-heading h1 {
-  font-family: Georgia, 'Times New Roman', serif;
-  color: var(--export-ink);
-  font-size: clamp(2rem, 8vw, 3.2rem);
-  line-height: 1.05;
-  letter-spacing: -.035em;
-}
-.export-heading .text-lg { max-width: 34rem; line-height: 1.5; }
-.export-print-note { color: var(--export-rust); font-size: .9rem; font-weight: 600; }
-.export-card {
-  border: 1px solid #e4dac9;
-  border-radius: 1.25rem;
-  background: var(--export-paper);
-  box-shadow: 0 14px 40px rgb(54 44 30 / 7%);
-}
-.export-card [data-slot="card-title"] {
-  font-family: Georgia, 'Times New Roman', serif;
-  color: var(--export-ink);
-  font-size: 1.45rem;
-}
-.export-intro { border-block: 1px solid #e9dfd0; padding-block: 1rem; }
-.export-download-actions > button:last-child {
-  min-height: 3.25rem;
-  padding-inline: 1.35rem;
-  border-radius: 999px;
-  background: var(--export-rust);
+.export-page { color: var(--studio-ink); overflow-wrap: anywhere; }
+.export-print-note { color: var(--studio-rust); font-size: .94rem; }
+.export-page .export-card { background: #fffdf8; border-color: var(--studio-line); box-shadow: none; }
+.export-card h3 { font: bold 1.5rem/1.15 Georgia, serif; }
+.export-cover { width: 100%; max-height: 38svh; object-fit: contain; }
+.export-actions, .export-download-actions { flex-wrap: wrap; }
+.export-download-actions [hidden] { display: none; }
+.export-actions button { min-height: 48px; white-space: normal; height: auto; }
+.export-download-actions[data-ready=false] button:last-child,
+.export-download-actions[data-ready=true] button:first-child:not(:disabled) {
+  background: var(--studio-rust);
   color: white;
-  font-weight: 650;
-  box-shadow: 0 4px 12px rgb(116 48 29 / 18%);
 }
-.export-download-actions > button:last-child:hover { background: #8d3d29; }
 @media (max-width: 639px) {
-  .export-page { padding-top: .75rem; }
-  .export-heading { gap: .65rem; }
-  .export-heading .self-center { align-self: flex-start; }
-  .export-card [data-slot="card-content"] { padding-inline: 1rem; }
-  .export-actions { align-items: stretch; }
-  .export-download-actions, .export-download-actions > button { width: 100%; }
-  .export-download-actions > button:last-child { order: -1; }
+  .export-page { padding-top: 0; }
+  .export-page .export-card > div { padding: 1rem; }
+  .export-page .export-card > div + div { padding-top: 0; }
+  .export-actions { flex-direction: column-reverse; }
+  .export-download-actions, .export-download-actions button { width: 100%; }
+  .export-page .export-card h3 { font-size: 1.2rem; }
 }

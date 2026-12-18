@@ -166,8 +166,8 @@ test('scene-valid saved book: regenerate, continuity review, free export', async
 
   // Export step: pre-checkout gates pass, free first export, PDFs issued.
   await exportButton.click();
-  await expect(page.getByRole('heading', { name: 'Export Your Story' })).toBeVisible();
-  await page.getByRole('button', { name: 'Generate PDFs' }).click();
+  await expect(page.getByRole('heading', { name: 'Download your book' })).toBeVisible();
+  await page.getByRole('button', { name: 'Prepare PDF' }).click();
   await expect(page.getByText('Your first book is free.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('alert').getByText('Web PDF ready and saved to My books.')).toBeVisible({ timeout: 15000 });

@@ -3,7 +3,6 @@ import { readWebPdfResult } from '../lib/exportSave';
 import React, { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -283,15 +282,11 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
     <div className="export-page max-w-4xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
       <div className="make-stage-head export-heading flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-2">
-          <p className="make-kicker">04 · Your story is ready</p>
-          <h1>Keep this story close.</h1>
-          <p className="text-lg text-muted-foreground">Make a digital copy to read together now and revisit whenever you like.</p>
-          <p className="export-print-note">Printed books are coming soon.</p>
+          <p className="make-kicker">04 · Download</p>
+          <h1>Download your book</h1>
+          <p className="text-lg text-muted-foreground">Your PDF is for reading on screen.</p>
+          {!PRINT_ENABLED && <p className="export-print-note">Printed books are coming soon.</p>}
         </div>
-        <Button variant="ghost" onClick={handleCreateAnother} disabled={isExportBusy} className="self-center sm:self-auto">
-          <Package className="w-4 h-4 mr-2" />
-          Create Another Story
-        </Button>
       </div>
 
       {/* PDF Export */}
@@ -299,22 +294,10 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-primary" />
-            Your keepsake
+            {storyTitle}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="export-intro space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary" className="max-w-full whitespace-normal">Digital download</Badge>
-              <Badge variant="outline" className="text-story-nature border-story-nature">
-                Owned books can be exported again
-              </Badge>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Your story downloads as a PDF for reading on a screen. If a separate print-layout file is available and passes its checks, it will appear as an additional download.
-            </p>
-          </div>
-
           {imageCheckMessage && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
@@ -352,7 +335,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
               Back to Editor
             </Button>
 
-            <div className="export-download-actions flex flex-col gap-3 sm:flex-row">
+            <div data-ready={!!config.exports?.webPdfUrl} className="export-download-actions flex flex-col gap-3 sm:flex-row">
               {(!config.exports?.webPdfUrl || webPdfStatus === 'saved') && <Button
                 variant="ghost"
                 onClick={() => {
@@ -360,10 +343,11 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                     downloadFile(config.exports.webPdfUrl, `${storyTitle}-web.pdf`);
                   }
                 }}
+                hidden={!config.exports?.webPdfUrl}
                 disabled={!!exportError || !config.exports?.webPdfUrl}
               >
                 <Download className="w-4 h-4 mr-2" />
-                Download Web PDF
+                Download PDF
               </Button>}
               {config.exports?.printPdfUrl && (
                 <Button variant="outline" onClick={() => {
@@ -390,14 +374,20 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                 ) : (
                   <>
                     <FileText className="w-4 h-4 mr-2" />
-                    Generate PDFs
+                    {config.exports?.webPdfUrl ? 'Prepare again' : 'Prepare PDF'}
                   </>
                 )}
               </Button>
             </div>
           </div>
+          {config.coverImageUrl && <img className="export-cover" src={config.coverImageUrl} alt="Book cover illustration" />}
         </CardContent>
       </Card>
+
+      <Button variant="ghost" onClick={handleCreateAnother} disabled={isExportBusy} className="self-center sm:self-auto">
+          <Package className="w-4 h-4 mr-2" />
+          Create Another Story
+        </Button>
 
       {/* Story Summary */}
       <Card className="story-card">
