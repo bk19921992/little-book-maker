@@ -450,38 +450,58 @@ test('guided repair: slug-collision names refused; saved ledger survives reload'
 });
 
 
-test('working edition: page jump, reading mode and return remain usable on a 24-page book at 320px', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
-  await page.addInitScript(({ cfg }) => Object.assign(window, { __bookRows: [{
-    story_id: 'page-studio', title: 'A walk with a friendly dragon', updated_at: '2026-10-30T09:00:00Z',
-    exported_at: null, web_pdf_path: null, print_pdf_path: null, config: cfg,
-  }] }), { cfg: {
-    ...baseConfig, storyId: 'page-studio', title: 'A walk with a friendly dragon', lengthPages: 24,
-    pages: Array.from({ length: 24 }, (_, i) => ({
-      page: i + 1, text: `${VALID}\nPage ${i + 1} proof.`, imagePath: `fixture/page-${i + 1}.svg`,
-    })),
-  } });
-  await page.goto('/app');
-  await page.getByRole('button', { name: 'My books' }).click();
-  await page.getByRole('button', { name: 'Open', exact: true }).click();
-  const select = page.getByLabel('Page to edit');
-  await expect(select).toHaveValue('1');
-  await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
-  await select.selectOption('24');
-  await expect(page.getByLabel('Words on page 24')).toHaveValue(/Page 24 proof/);
-  await expect(page.getByRole('img', { name: 'Illustration for page 24' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
-  await page.getByRole('button', { name: 'Previous page' }).click();
-  await expect(select).toHaveValue('23');
-  await page.getByRole('button', { name: 'Read from page 23' }).click();
-  const reader = page.getByRole('dialog');
-  await expect(reader.getByText(/Page 23 proof/)).toBeVisible();
-  await reader.getByRole('button', { name: 'Next page' }).click();
-  await expect(reader.getByText(/Page 24 proof/)).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(reader).toHaveCount(0);
-  await expect(select).toHaveValue('23');
-  await expect(page.getByRole('button', { name: 'Read from page 23' })).toBeFocused();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
-  expect(await page.evaluate(() => Reflect.get(window, '__calls') ?? [])).toEqual([]);
-});
+for (const width of [320, 650]) {
+  test(`working edition: page jump, reading mode and return remain usable on a 24-page book at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await page.addInitScript(({ cfg }) => Object.assign(window, { __bookRows: [{
+      story_id: 'page-studio', title: 'A walk with a friendly dragon', updated_at: '2026-10-30T09:00:00Z',
+      exported_at: null, web_pdf_path: null, print_pdf_path: null, config: cfg,
+    }] }), { cfg: {
+      ...baseConfig, storyId: 'page-studio', title: 'A walk with a friendly dragon', lengthPages: 24,
+      pages: Array.from({ length: 24 }, (_, i) => ({
+        page: i + 1, text: `${VALID}\nPage ${i + 1} proof.`, imagePath: `fixture/page-${i + 1}.svg`,
+      })),
+    } });
+    await page.goto('/app');
+    await page.getByRole('button', { name: 'My books' }).click();
+    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    const select = page.getByLabel('Page to edit');
+    await expect(select).toHaveValue('1');
+    const prev = page.getByRole('button', { name: 'Previous page' });
+    const next = page.getByRole('button', { name: 'Next page' });
+    await expect(prev).toBeDisabled();
+    await next.focus();
+    await page.keyboard.press('Enter');
+    await expect(next).toBeFocused();
+    await prev.focus();
+    await page.keyboard.press('Enter');
+    await expect(select).toBeFocused();
+    await expect(select).toHaveValue('1');
+    await select.selectOption('23');
+    await next.focus();
+    if (width === 650) await select.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 30));
+    await page.keyboard.press('Enter');
+    await expect(select).toBeFocused();
+    if (width === 650) {
+      const masthead = await page.getByRole('banner').boundingBox();
+      const picker = await select.boundingBox();
+      expect(picker!.y).toBeGreaterThanOrEqual(masthead!.y + masthead!.height);
+    }
+    await expect(page.getByLabel('Words on page 24')).toHaveValue(/Page 24 proof/);
+    await expect(page.getByRole('img', { name: 'Illustration for page 24' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Previous page' }).click();
+    await expect(select).toHaveValue('23');
+    await page.getByRole('button', { name: 'Read from page 23' }).click();
+    const reader = page.getByRole('dialog');
+    await expect(reader.getByText(/Page 23 proof/)).toBeVisible();
+    await reader.getByRole('button', { name: 'Next page' }).click();
+    await expect(reader.getByText(/Page 24 proof/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(reader).toHaveCount(0);
+    await expect(select).toHaveValue('23');
+    await expect(page.getByRole('button', { name: 'Read from page 23' })).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => Reflect.get(window, '__calls') ?? [])).toEqual([]);
+  });
+}
