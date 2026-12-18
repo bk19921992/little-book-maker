@@ -119,7 +119,7 @@ html:root {
 .make-setup-heading h2, .make-stage-head h1 { margin: .4rem 0 .6rem; font-size: clamp(2.1rem, 4.3vw, 3.75rem); }
 .make-studio main :where(button, input, select, textarea, a, [tabindex]),
 .make-studio #make-setup-title {
-  scroll-margin-top: calc(var(--masthead-height, 0px) + 1rem);
+  scroll-margin-top: calc(var(--masthead-height, 0px) + 2.25rem);
 }
 .make-studio :focus-visible { outline: 3px solid #305b40; outline-offset: 3px; }
 @media (min-width: 640px) and (max-width: 879px) {
@@ -241,7 +241,6 @@ html:root {
   .make-hero-price { grid-row: 6; }
   .make-genre-grid, .make-option-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .make-genre-tile { min-height: 5.75rem; padding: .625rem; }
-  #make-setup-title { scroll-margin-top: 1.5rem; }
   .make-chapter .story-card > div { padding-inline: .9rem; }
   .make-setup-actions > button:last-child { flex: 1; }
 }
