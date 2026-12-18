@@ -80,7 +80,7 @@ test('scene-less saved book: readable, blocked pictures explained, export gate n
   await page.getByRole('button', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'Edit Your Story' })).toBeVisible();
   await expect(page.getByText('Fix these pages before exporting.')).toBeVisible();
-  await expect(page.getByText(/page 2/i).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Review page 2', exact: true })).toBeVisible();
   await page.screenshot({ path: 'verify/e2e/out/02-editor-export-blockers.png', fullPage: true });
 
   // Regenerating a picture on an older scene-less book explains the hold and
@@ -274,7 +274,7 @@ test('guided continuity repair unblocks pictures on a scene-less book, originals
   const saved = await page.evaluate(() => (window as any).__writes ?? []);
   // Regenerate is now unblocked and makes exactly one stubbed job call.
   await page.getByRole('button', { name: 'Review page 2' }).click().catch(() => {});
-  await page.getByRole('button', { name: /Page 2/ }).first().click();
+  await page.getByLabel('Page to edit').selectOption('2');
   await page.getByRole('button', { name: 'Regenerate' }).click();
   await expect(page.getByText('The illustration job finished. Review the pictures before exporting.')).toBeVisible();
   expect((await page.evaluate(() => (window as any).__calls ?? [])).length).toBeGreaterThan(0);
@@ -448,3 +448,73 @@ test('guided repair: slug-collision names refused; saved ledger survives reload'
   await page.getByRole('button', { name: 'Regenerate' }).first().click();
   await expect(page.getByText('The illustration job finished. Review the pictures before exporting.')).toBeVisible();
 });
+
+
+for (const width of [320, 375, 650, 1280]) {
+  test(`working edition: page jump, reading mode and return remain usable on a 24-page book at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await page.addInitScript(({ cfg }) => Object.assign(window, { __bookRows: [{
+      story_id: 'page-studio', title: 'A walk with a friendly dragon', updated_at: '2026-10-30T09:00:00Z',
+      exported_at: null, web_pdf_path: null, print_pdf_path: null, config: cfg,
+    }] }), { cfg: {
+      ...baseConfig, storyId: 'page-studio', title: 'A walk with a friendly dragon', lengthPages: 24,
+      pages: Array.from({ length: 24 }, (_, i) => ({
+        page: i + 1, text: `${VALID}\nPage ${i + 1} proof.`, imagePath: `fixture/page-${i + 1}.svg`,
+      })),
+    } });
+    await page.goto('/app');
+    await page.getByRole('button', { name: 'My books' }).click();
+    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    const select = page.getByLabel('Page to edit');
+    await expect(select).toHaveValue('1');
+    const prev = page.getByRole('button', { name: 'Previous page' });
+    const next = page.getByRole('button', { name: 'Next page' });
+    await expect(prev).toBeDisabled();
+    await next.focus();
+    await page.keyboard.press('Enter');
+    await expect(next).toBeFocused();
+    await prev.focus();
+    await page.keyboard.press('Enter');
+    await expect(select).toBeFocused();
+    await expect(select).toHaveValue('1');
+    await select.selectOption('23');
+    await next.focus();
+    await select.evaluate((el, top) => window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: 'instant' }), width >= 650 ? 30 : -45);
+    await page.keyboard.press('Enter');
+    await expect(select).toBeFocused();
+    await expect.poll(async () => select.evaluate(el => {
+      const masthead = document.querySelector('.make-masthead')!;
+      const top = getComputedStyle(masthead).position === 'sticky'
+        ? Math.max(0, masthead.getBoundingClientRect().bottom) : 0;
+      const rect = el.getBoundingClientRect();
+      return rect.top >= top && rect.bottom <= window.innerHeight;
+    })).toBe(true);
+    await expect(page.getByLabel('Words on page 24')).toHaveValue(/Page 24 proof/);
+    await expect(page.getByRole('img', { name: 'Illustration for page 24' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Previous page' }).click();
+    await expect(select).toHaveValue('23');
+    await page.getByRole('button', { name: 'Read from page 23' }).click();
+    const reader = page.getByRole('dialog');
+    await expect(reader.getByText(/Page 23 proof/)).toBeVisible();
+    await reader.getByRole('button', { name: 'Next page' }).click();
+    await expect(reader.getByText(/Page 24 proof/)).toBeVisible();
+    const readerPrevious = reader.getByRole('button', { name: 'Previous', exact: true });
+    await readerPrevious.focus();
+    for (let i = 0; i < 23; i++) await page.keyboard.press('ArrowLeft');
+    await expect(reader.getByText('Page 1 of 24', { exact: true })).toBeVisible();
+    const readerNext = reader.getByRole('button', { name: 'Next page' });
+    await expect(readerNext).toBeFocused();
+    await page.keyboard.press('Enter');
+    await readerPrevious.focus();
+    await page.keyboard.press('Enter');
+    await expect(reader.getByText('Page 1 of 24', { exact: true })).toBeVisible();
+    await expect(readerNext).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(reader).toHaveCount(0);
+    await expect(select).toHaveValue('23');
+    await expect(page.getByRole('button', { name: 'Read from page 23' })).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => Reflect.get(window, '__calls') ?? [])).toEqual([]);
+  });
+}

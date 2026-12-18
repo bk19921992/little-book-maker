@@ -11,13 +11,14 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { 
-  Edit3, 
-  Image, 
-  Lock, 
-  Unlock, 
-  RefreshCw, 
-  CheckCircle, 
+import {
+  Edit3,
+  Image,
+  Lock,
+  Unlock,
+  RefreshCw,
+  ChevronLeft,
+  ChevronRight,
   AlertTriangle,
   BookOpen,
   Download
@@ -58,7 +59,29 @@ export const PageEditor: React.FC<PageEditorProps> = ({
   const latestBook = useRef(config);
   latestBook.current = config;
   const pages = config.pages || [];
-  const currentPage = pages.find(p => p.page === selectedPage);
+  const selectedIndex = Math.max(0, pages.findIndex(p => p.page === selectedPage));
+  const currentPage = pages[selectedIndex];
+  const pagePicker = useRef<HTMLSelectElement>(null);
+  const goToPage = (page: number) => {
+    setSelectedPage(page);
+    const picker = pagePicker.current;
+    if (!picker) return;
+    picker.focus({ preventScroll: true });
+    const masthead = picker.closest('.make-studio')?.querySelector('.make-masthead');
+    const top = masthead && getComputedStyle(masthead).position === 'sticky'
+      ? Math.max(0, masthead.getBoundingClientRect().bottom) : 0;
+    const rect = picker.getBoundingClientRect();
+    if (rect.top < top + 8 || rect.bottom > window.innerHeight - 8) {
+      picker.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  };
+  const turnPage = (direction: -1 | 1) => {
+    const next = selectedIndex + direction;
+    if (next < 0 || next >= pages.length) return;
+    const nextPage = pages[next].page;
+    if (next === 0 || next === pages.length - 1) goToPage(nextPage);
+    else setSelectedPage(nextPage);
+  };
   const targets = wordCountTargets(config.readingLevel, config.pageSize);
   const currentTextStatus = currentPage ? getPageTextStatus(currentPage.text, config.readingLevel, config.pageSize) : null;
   const currentFitAdvice = currentPage ? pageFitAdvice(currentPage.text, config.readingLevel, config.pageSize) : null;
@@ -74,8 +97,8 @@ export const PageEditor: React.FC<PageEditorProps> = ({
 
   const toggleImageLock = (pageNumber: number) => {
     const updatedPages = pages.map(page =>
-      page.page === pageNumber 
-        ? { ...page, imageLocked: !page.imageLocked } 
+      page.page === pageNumber
+        ? { ...page, imageLocked: !page.imageLocked }
         : page
     );
     onConfigChange({ pages: updatedPages });
@@ -198,11 +221,10 @@ export const PageEditor: React.FC<PageEditorProps> = ({
   const getPageStatus = (page: StoryPage) => {
     const wordStatus = getPageTextStatus(page.text, config.readingLevel, config.pageSize);
     const hasImage = !!page.imageUrl || page.imageLocked;
-    
+
     return {
       text: wordStatus.status === 'good' ? 'complete' : 'warning',
       image: hasImage ? 'complete' : 'warning',
-      overall: wordStatus.status === 'good' && hasImage ? 'complete' : 'warning',
     };
   };
 
@@ -217,160 +239,115 @@ export const PageEditor: React.FC<PageEditorProps> = ({
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
-      <div className="make-stage-head">
-        <p className="make-kicker">03 · Review</p>
+    <div className="make-editor max-w-6xl mx-auto px-4 py-2 sm:p-6 space-y-5 sm:space-y-7 animate-fade-in">
+      <div className="make-stage-head make-editor-heading">
+        <p className="make-kicker">03 · The working edition</p>
         <h1>
           Edit Your Story
         </h1>
         <p className="text-lg text-muted-foreground">
-          Read the book through, then polish the words and pictures.
+          Read your book, or edit each page’s words and picture.
         </p>
-        <StoryReader title={config.title} pages={pages} outline={config.outline} startPage={selectedPage}>
-          <Button type="button" variant="outline"><BookOpen aria-hidden="true" /> Read from page {selectedPage}</Button>
+        {config.title?.trim() && <p className="make-editor-book-title">{config.title}</p>}
+        <StoryReader title={config.title} pages={pages} outline={config.outline} startPage={currentPage?.page}>
+          <Button type="button" variant="outline"><BookOpen aria-hidden="true" /> Read from page {currentPage?.page}</Button>
         </StoryReader>
       </div>
 
-      <section aria-label="Book title and cover" className="story-card grid gap-4 p-4 sm:grid-cols-2 sm:gap-6">
-        <div className="min-w-0 space-y-2">
-          <Label htmlFor="editor-book-title">Book title</Label>
-          <Input
-            id="editor-book-title"
-            value={config.title ?? ''}
-            maxLength={80}
-            disabled={illustrationControlsLocked}
-            onChange={(event) => onConfigChange({ title: event.target.value, exports: undefined })}
-            aria-describedby="editor-book-title-hint"
-          />
-          <p id="editor-book-title-hint" className="text-sm text-muted-foreground">
-            Changes the front cover and title page. Review the updated book before exporting a new PDF.
-          </p>
-        </div>
-        {config.coverImageUrl && (
-          <figure className="make-cover-proof">
-            <figcaption className="make-kicker">Cover artwork</figcaption>
-            <p>{config.title || 'Your story'}</p>
-            <img src={config.coverImageUrl} alt="Current cover illustration" referrerPolicy="no-referrer" />
-          </figure>
-        )}
-      </section>
-
-      {(missingPages.length > 0 || missingCover || hasIllustrationRepair || illustrationMessage) && (
-        <section className="story-card space-y-3 p-4" aria-label="Illustration jobs">
-          <h2 className="font-semibold">Finish illustrations</h2>
-          <p>{missingPages.length} page{missingPages.length === 1 ? '' : 's'} missing art{missingCover ? '; the cover also needs a picture' : ''}.</p>
-          {illustrationMessage && <p role="status">{illustrationMessage}</p>}
-          {illustrationFailures.length > 0 && <ul className="list-disc pl-6" aria-label="Pictures not completed">
-            {illustrationFailures.map(message => <li key={message}>{message}</li>)}
-          </ul>}
-          {hasIllustrationRepair ? <div className="flex flex-wrap gap-2">
-            <Button disabled={isRegeneratingImage} onClick={() => runIllustrationRepair([])}>Resume illustrations</Button>
-            <Button variant="outline" disabled={isRegeneratingImage} onClick={cancelIllustrationRepair}>Cancel old job</Button>
-          </div> : (missingPages.length > 0 || missingCover) && (
-            <Button disabled={isRegeneratingImage} onClick={() => runIllustrationRepair(missingPages, missingCover)}>
-              Draw missing illustrations
-            </Button>
-          )}
-        </section>
-      )}
-
-      {!canExport && (
-        <Alert>
-          <AlertTriangle className="h-4 w-4" />
-          <AlertDescription className="space-y-3">
-            <p>Fix these pages before exporting. Fit lines changes line breaks only, not the words.</p>
-            {!pages.length && <p>Add story pages before exporting.</p>}
-            <ul className="space-y-3">
-              {exportIssues.map((issue, index) => (
-                <li key={`${issue.page}-${index}`} className="space-y-2">
-                  <p>{issue.message}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" onClick={() => setSelectedPage(issue.page)}>
-                      Review page {issue.page}
-                    </Button>
-                    {issue.canFitLines && (
-                      <Button variant="outline" size="sm" onClick={() => fitLinesForPage(issue.page)} disabled={illustrationControlsLocked}>
-                        Fit lines on page {issue.page}
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <div className="grid lg:grid-cols-4 gap-8">
-        {/* Page List */}
-        <div className="lg:col-span-1">
-          <Card className="story-card lg:sticky lg:top-24">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-primary" />
-                Pages
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {pages.map((page) => {
-                const status = getPageStatus(page);
-                const wordCount = countWords(page.text);
-                
-                return (
-                  <button
-                    key={page.page}
-                    onClick={() => setSelectedPage(page.page)}
-                    aria-current={selectedPage === page.page ? 'page' : undefined}
-                    className={`
-                      w-full p-3 rounded-lg text-left transition-all
-                      ${selectedPage === page.page 
-                        ? 'bg-primary text-primary-foreground' 
-                        : 'bg-muted hover:bg-muted/80'
-                      }
-                    `}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">
-                        Page {page.page}
-                        {chapterStartingAt(config.outline, page.page) && (
-                          <span className="block text-xs font-normal opacity-80">
-                            Chapter {chapterStartingAt(config.outline, page.page)!.number}: {chapterStartingAt(config.outline, page.page)!.title}
-                          </span>
-                        )}
-                      </span>
-                      <div className="flex gap-1">
-                        {status.text === 'complete' ? (
-                          <CheckCircle className="w-4 h-4 text-story-nature" />
-                        ) : (
-                          <AlertTriangle className="w-4 h-4 text-destructive" />
-                        )}
-                        {status.image === 'complete' ? (
-                          <CheckCircle className="w-4 h-4 text-story-nature" />
-                        ) : (
-                          <AlertTriangle className="w-4 h-4 text-destructive" />
-                        )}
+      <section className="make-editor-workspace" aria-label="Working copy">
+        {currentPage ? (
+          <>
+            <nav aria-label="Edit a page" className="make-editor-turn">
+              <Button type="button" variant="outline" size="icon" aria-label="Previous page" disabled={selectedIndex === 0}
+                onClick={() => turnPage(-1)}><ChevronLeft aria-hidden="true" /></Button>
+              <label className="make-editor-picker">
+                <span className="sr-only">Page to edit</span>
+                <select ref={pagePicker} value={currentPage.page} onChange={event => setSelectedPage(Number(event.target.value))}>
+                  {pages.map(page => {
+                    const status = getPageStatus(page);
+                    const hint = status.image !== 'complete' ? ' · Picture needed' : status.text !== 'complete' ? ' · Check words' : '';
+                    return <option key={page.page} value={page.page}>Page {page.page}{hint}</option>;
+                  })}
+                </select>
+              </label>
+              <Button type="button" variant="outline" size="icon" aria-label="Next page" disabled={selectedIndex === pages.length - 1}
+                onClick={() => turnPage(1)}><ChevronRight aria-hidden="true" /></Button>
+              <p className="make-editor-pagination" aria-live="polite">Page {selectedIndex + 1} of {pages.length}</p>
+            </nav>
+            <div className="make-working-spread">
+              {/* Image Editor */}
+              <Card className="make-working-leaf make-working-art">
+                <CardHeader>
+                  <CardTitle className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Image className="w-5 h-5 text-primary" />
+                      Page {currentPage.page} Illustration
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="flex items-center space-x-2">
+                        <Switch
+                          id={`lock-${currentPage.page}`}
+                          disabled={illustrationControlsLocked}
+                          checked={currentPage.imageLocked || false}
+                          onCheckedChange={() => toggleImageLock(currentPage.page)}
+                        />
+                        <Label htmlFor={`lock-${currentPage.page}`} className="flex items-center gap-1">
+                          {currentPage.imageLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
+                          {currentPage.imageLocked ? 'Text-only page (no picture)' : 'Illustrated page'}
+                        </Label>
                       </div>
-                    </div>
-                    <div className="text-xs opacity-70 mt-1">
-                      {wordCount} words • {page.imageUrl ? 'Image ready' : page.imageLocked ? 'Text only' : 'Image needed'}
-                    </div>
-                  </button>
-                );
-              })}
-            </CardContent>
-          </Card>
-        </div>
 
-        {/* Page Editor */}
-        <div className="lg:col-span-3">
-          {currentPage ? (
-            <div className="space-y-6">
+                      {!currentPage.imageLocked && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => runIllustrationRepair([currentPage.page])}
+                          disabled={illustrationControlsLocked}
+                        >
+                          <RefreshCw className={`w-4 h-4 mr-2 ${isRegeneratingImage ? 'animate-spin' : ''}`} />
+                          Regenerate
+                        </Button>
+                      )}
+                    </div>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {currentPage.imageLocked ? (
+                    <div className="text-center p-8 border-2 border-dashed border-muted rounded-lg">
+                      <Lock className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                      <p className="text-muted-foreground">This page will not have an illustration</p>
+                    </div>
+                  ) : currentPage.imageUrl ? (
+                    <div className="make-art-plate">
+                      <img
+                        src={currentPage.imageUrl}
+                        alt={`Illustration for page ${currentPage.page}`}
+                        className="w-full h-auto object-contain" referrerPolicy="no-referrer"
+                      />
+                    </div>
+                  ) : (
+                    <div className="text-center p-8 border-2 border-dashed border-muted rounded-lg">
+                      <Image className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                      <p className="text-muted-foreground">Image will be generated</p>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => runIllustrationRepair([currentPage.page])}
+                        disabled={isRegeneratingImage}
+                        className="mt-2"
+                      >
+                        Generate Image
+                      </Button>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
               {/* Text Editor */}
-              <Card className="story-card">
+              <Card className="make-working-leaf make-working-words">
                 <CardHeader>
                   <CardTitle className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <Edit3 className="w-5 h-5 text-primary" />
+                      <Edit3 className="w-5 h-5 text-primary" aria-hidden="true" />
                       Page {currentPage.page} Text
                       {chapterStartingAt(config.outline, currentPage.page) && (
                         <Badge variant="outline" className="ml-2 text-story-nature border-story-nature">
@@ -382,7 +359,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                       <Badge variant="outline">
                         {countWords(currentPage.text)} / {targets.min}-{targets.max} words
                       </Badge>
-                      <Badge 
+                      <Badge
                         variant={currentTextStatus?.status === 'good' ? 'default' : 'destructive'}
                       >
                         {currentTextStatus?.status}
@@ -392,17 +369,18 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <Textarea
+                    aria-label={`Words on page ${currentPage.page}`}
                     disabled={illustrationControlsLocked}
                     value={currentPage.text}
                     onChange={(e) => updatePageText(currentPage.page, e.target.value)}
                     placeholder="Write your story text here..."
-                    className="min-h-[200px] text-base leading-relaxed"
+                    className="make-working-manuscript"
                   />
-                  
-                  <div className="flex justify-between text-sm text-muted-foreground">
+
+                  <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
                     <span>Target: {targets.min}-{targets.max} words for {config.readingLevel}</span>
-                    <span 
-                      className={getWordCountStatus(countWords(currentPage.text), config.readingLevel, config.pageSize).color}
+                    <span
+                      className={getWordCountStatus(countWords(currentPage.text), config.readingLevel, config.pageSize).status === 'good' ? 'make-editor-word-ok' : 'text-destructive'}
                     >
                       Current: {countWords(currentPage.text)} words
                     </span>
@@ -428,85 +406,80 @@ export const PageEditor: React.FC<PageEditorProps> = ({
                 </CardContent>
               </Card>
 
-              {/* Image Editor */}
-              <Card className="story-card">
-                <CardHeader>
-                  <CardTitle className="flex flex-wrap items-center justify-between gap-y-2">
-                    <div className="flex items-center gap-2">
-                      <Image className="w-5 h-5 text-primary" />
-                      Page {currentPage.page} Illustration
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center space-x-2">
-                        <Switch
-                          id={`lock-${currentPage.page}`}
-                          disabled={illustrationControlsLocked}
-                          checked={currentPage.imageLocked || false}
-                          onCheckedChange={() => toggleImageLock(currentPage.page)}
-                        />
-                        <Label htmlFor={`lock-${currentPage.page}`} className="flex items-center gap-1">
-                          {currentPage.imageLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
-                          {currentPage.imageLocked ? 'Text-only page (no picture)' : 'Illustrated page'}
-                        </Label>
-                      </div>
-                      
-                      {!currentPage.imageLocked && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => runIllustrationRepair([currentPage.page])}
-                          disabled={illustrationControlsLocked}
-                        >
-                          <RefreshCw className={`w-4 h-4 mr-2 ${isRegeneratingImage ? 'animate-spin' : ''}`} />
-                          Regenerate
-                        </Button>
-                      )}
-                    </div>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {currentPage.imageLocked ? (
-                    <div className="text-center p-8 border-2 border-dashed border-muted rounded-lg">
-                      <Lock className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-                      <p className="text-muted-foreground">This page will not have an illustration</p>
-                    </div>
-                  ) : currentPage.imageUrl ? (
-                    <div className="rounded-lg overflow-hidden">
-                      <img
-                        src={currentPage.imageUrl}
-                        alt={`Illustration for page ${currentPage.page}`}
-                        className="w-full h-auto"
-                      />
-                    </div>
-                  ) : (
-                    <div className="text-center p-8 border-2 border-dashed border-muted rounded-lg">
-                      <Image className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-                      <p className="text-muted-foreground">Image will be generated</p>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => runIllustrationRepair([currentPage.page])}
-                        disabled={isRegeneratingImage}
-                        className="mt-2"
-                      >
-                        Generate Image
-                      </Button>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-
             </div>
-          ) : (
-            <Card className="story-card">
-              <CardContent className="text-center p-8">
-                <p className="text-muted-foreground">Select a page to edit</p>
-              </CardContent>
-            </Card>
+          </>
+        ) : <p className="make-empty-leaf">Once your story has pages, they’ll appear here for you to read and edit.</p>}
+      </section>
+
+      {(missingPages.length > 0 || missingCover || hasIllustrationRepair || illustrationMessage) && (
+        <section className="story-card space-y-3 p-4" aria-label="Illustration jobs">
+          <h2 className="font-semibold">Finish illustrations</h2>
+          <p>{missingPages.length} page{missingPages.length === 1 ? '' : 's'} missing art{missingCover ? '; the cover also needs a picture' : ''}.</p>
+          {illustrationMessage && <p role="status">{illustrationMessage}</p>}
+          {illustrationFailures.length > 0 && <ul className="list-disc pl-6" aria-label="Pictures not completed">
+            {illustrationFailures.map(message => <li key={message}>{message}</li>)}
+          </ul>}
+          {hasIllustrationRepair ? <div className="flex flex-wrap gap-2">
+            <Button disabled={isRegeneratingImage} onClick={() => runIllustrationRepair([])}>Resume illustrations</Button>
+            <Button variant="outline" disabled={isRegeneratingImage} onClick={cancelIllustrationRepair}>Cancel old job</Button>
+          </div> : (missingPages.length > 0 || missingCover) && (
+            <Button disabled={isRegeneratingImage} onClick={() => runIllustrationRepair(missingPages, missingCover)}>
+              Draw missing illustrations
+            </Button>
           )}
+        </section>
+      )}
+
+      {!canExport && (
+        <Alert id="make-editor-page-issues" className="scroll-mt-40">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription className="space-y-3">
+            <p>Fix these pages before exporting. Fit lines changes line breaks only, not the words.</p>
+            {!pages.length && <p>Add story pages before exporting.</p>}
+            <ul className="space-y-3">
+              {exportIssues.map((issue, index) => (
+                <li key={`${issue.page}-${index}`} className="space-y-2">
+                  <p>{issue.message}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" onClick={() => goToPage(issue.page)}>
+                      Review page {issue.page}
+                    </Button>
+                    {issue.canFitLines && (
+                      <Button variant="outline" size="sm" onClick={() => fitLinesForPage(issue.page)} disabled={illustrationControlsLocked}>
+                        Fit lines on page {issue.page}
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <section aria-label="Book title and cover" className="story-card grid gap-4 p-4 sm:grid-cols-2 sm:gap-6">
+        <div className="min-w-0 space-y-2">
+          <Label htmlFor="editor-book-title">Book title</Label>
+          <Input
+            id="editor-book-title"
+            value={config.title ?? ''}
+            maxLength={80}
+            disabled={illustrationControlsLocked}
+            onChange={(event) => onConfigChange({ title: event.target.value, exports: undefined })}
+            aria-describedby="editor-book-title-hint"
+          />
+          <p id="editor-book-title-hint" className="text-sm text-muted-foreground">
+            Changes the front cover and title page. Review the updated book before exporting a new PDF.
+          </p>
         </div>
-      </div>
+        {config.coverImageUrl && (
+          <figure className="make-cover-proof">
+            <figcaption className="make-kicker">Cover artwork</figcaption>
+            <p>{config.title || 'Your story'}</p>
+            <img src={config.coverImageUrl} alt="Current cover illustration" referrerPolicy="no-referrer" />
+          </figure>
+        )}
+      </section>
 
       <ContinuityReview config={config} onConfigChange={onConfigChange} onReady={setContinuityReady} />
 
@@ -516,7 +489,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
         <Button variant="outline" disabled={illustrationControlsLocked} onClick={onBack} className="w-full sm:w-auto">
           Back to Preview
         </Button>
-        
+
         <Button
           onClick={onNext}
           disabled={!canExport || !continuityReady || illustrationControlsLocked}

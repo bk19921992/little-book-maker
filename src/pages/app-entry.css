@@ -239,3 +239,82 @@ html:root {
   .make-hero-description { line-height: 1.35; font-size: .95rem; }
   .make-hero-art { max-width: 230px; width: 100%; }
 }
+
+/* Working edition: a jacket-coloured desk around two separate paper leaves. */
+.make-editor-heading { display: grid; justify-items: start; }
+.make-editor-heading > p:not(.make-kicker) { max-width: 55ch; }
+.make-editor-book-title { margin-top: .6rem; font: italic 1.15rem/1.35 Georgia, serif; overflow-wrap: anywhere; }
+.make-editor-word-ok { color: #345d47; }
+.make-editor-workspace {
+  min-width: 0;
+  background: #263e34;
+  border: 1px solid #182c23;
+  border-radius: .75rem;
+  padding: clamp(.6rem, 2vw, 1.45rem);
+  box-shadow: 0 .35rem 0 #d8cfbe;
+}
+.make-editor-turn {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: .4rem .55rem;
+  max-width: 29rem;
+  margin: 0 auto .8rem;
+}
+.make-editor-turn button { width: 44px; background: #fffdf7; color: #202e28; }
+.make-editor-turn button:focus-visible { outline-color: #fffdf7; }
+.make-editor-picker { min-width: 0; }
+.make-editor-picker select {
+  display: block; width: 100%; min-height: 44px; min-width: 0; border: 1px solid #cfc0a8;
+  border-radius: .35rem; padding: .4rem .55rem; background: #fffdf7; color: #202e28; font-weight: 750;
+  scroll-margin-block-start: 6.75rem;
+}
+.make-editor-picker select:focus-visible { outline: 2px solid #fffdf7; outline-offset: 2px; }
+.make-editor-pagination { grid-column: 1 / -1; color: #f2ead9; font-size: .8rem; text-align: center; font-variant-numeric: tabular-nums; }
+.make-working-spread {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow: clip;
+  border-radius: .38rem;
+  background: #fffaf1;
+  box-shadow: 0 .3rem 0 #ddceb1;
+}
+.make-working-leaf { min-width: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.make-working-leaf > div { padding-inline: clamp(.85rem, 2.2vw, 1.45rem); }
+.make-working-leaf h3 { font-size: 1.2rem; letter-spacing: -.01em; }
+.make-working-words { border-inline-start: 1px solid #ded0b7; background: linear-gradient(to right, #e9deca 0, #fffdf7 1.1rem); }
+.make-working-leaf textarea.make-working-manuscript {
+  min-height: 15.5rem; max-height: 55dvh; resize: vertical; border: 1px solid #d5c7ad;
+  background: #fffdf7; color: #202e28; font: 1.25rem/1.55 Georgia, 'Times New Roman', serif;
+}
+.make-art-plate { padding: .35rem; border: 1px solid #d5c7ad; background: #f8eedb; }
+.make-art-plate img { width: 100%; max-height: 55dvh; object-fit: contain; }
+.make-empty-leaf { margin: 0; padding: 1rem; background: #fffaf1; color: #202e28; }
+.make-reading-copy[role="dialog"] { background: #263e34; color: #fffaf1; border-color: #263e34; border-radius: .7rem; }
+.make-reading-header { border-color: #627b6c; }
+.make-reading-copy[role="dialog"] .make-reading-header button { color: #fffaf1; }
+.make-reading-copy[role="dialog"] .make-reading-header button:hover { color: #202e28; }
+.make-reading-copy[role="dialog"] > button { background: #fffaf1; color: #202e28; width: 44px; height: 44px; display: grid; place-items: center; top: .35rem; right: .45rem; }
+.make-reading-footer { background: #263e34; border-color: #627b6c; }
+.make-reading-footer button:first-of-type { background: #fffaf1; color: #202e28; }
+.make-reading-header button:hover { background: #fffaf1; color: #202e28; }
+.make-reading-label { font: 800 .72rem/1.35 system-ui,sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.make-read-spread { padding: .65rem; }
+.make-read-leaves { min-height: 100%; background: #fffaf1; color: #202e28; border-radius: .35rem; }
+.make-read-words { max-width: 40rem; margin: auto; padding: clamp(.95rem, 4vw, 2.2rem); }
+.make-read-words .make-reading-label { color: #9d3627; }
+.make-read-plate { padding: clamp(.7rem, 3vw, 1.3rem); background: #f7efdf; display: grid; place-items: center; }
+@media (min-width: 768px) {
+  .make-read-with-art { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .make-read-with-art .make-read-words { border-inline-start: 1px solid #ded0b7; margin: 0; align-content: center; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .make-studio[data-signed-in="true"] .make-editor-picker select { scroll-margin-block-start: 9.5rem; }
+}
+@media (max-width: 639px) {
+  .make-editor-picker select { scroll-margin-block-start: 1rem; }
+  .make-working-spread { grid-template-columns: minmax(0, 1fr); }
+  .make-working-words { border-inline-start: 0; border-top: 1px solid #ded0b7; background: #fffdf7; }
+  .make-working-leaf textarea.make-working-manuscript { font-size: 1.13rem; }
+}
