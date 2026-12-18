@@ -1,32 +1,47 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Download, Loader2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { deleteBook, incompleteNotes, listBooks, openBook, pdfDownloadLink, type SavedBookSummary } from '../lib/savedBooks';
 import type { StoryConfig } from '../types';
+
+const shelfDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+function coverColour(id: string) {
+  const shades = ['pine', 'clay', 'plum'] as const;
+  const seed = Array.from(id).reduce((hash, char) => (hash + (char.codePointAt(0) ?? 0)) % shades.length, 0);
+  return shades[seed];
+}
 
 interface MyBooksProps {
   open: boolean;
   userId: string;
   onOpenChange: (open: boolean) => void;
   onOpenBook: (config: StoryConfig) => void;
+  onReturnFocus: () => void;
 }
 
 // The customer's saved books: reopen one to edit or export again, download
 // its PDF, or delete it.
-export const MyBooks: React.FC<MyBooksProps> = ({ open, userId, onOpenChange, onOpenBook }) => {
+export const MyBooks: React.FC<MyBooksProps> = ({ open, userId, onOpenChange, onOpenBook, onReturnFocus }) => {
   // null = loading, 'error' = the load failed (never shown as an empty list).
   const [books, setBooks] = useState<SavedBookSummary[] | 'error' | null>(null);
+  const shelfTitle = useRef<HTMLHeadingElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  const [deleteTarget, setDeleteTarget] = useState<SavedBookSummary | null>(null);
+  const [deleteError, setDeleteError] = useState(false);
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
+  const focusShelfAfterDelete = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
       setBooks(await listBooks(supabase));
     } catch (error) {
       console.error('Loading saved books failed', error);
-      toast.error("We couldn't load your books. Please try again.");
       setBooks('error');
     }
   }, []);
@@ -39,10 +54,13 @@ export const MyBooks: React.FC<MyBooksProps> = ({ open, userId, onOpenChange, on
   }, [open, refresh]);
 
   const run = async (key: string, action: () => Promise<void>) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(key);
     try {
       await action();
     } finally {
+      busyRef.current = false;
       setBusy(null);
     }
   };
@@ -67,70 +85,119 @@ export const MyBooks: React.FC<MyBooksProps> = ({ open, userId, onOpenChange, on
   });
 
   const remove = (book: SavedBookSummary) => run(`del:${book.storyId}`, async () => {
-    if (!window.confirm(`Delete "${book.title}"? This removes its pictures and PDFs for good.`)) return;
+    setDeleteError(false);
     try {
       await deleteBook(supabase, userId, book.storyId);
+      focusShelfAfterDelete.current = true;
+      setDeleteTarget(null);
       await refresh();
     } catch (error) {
       console.error('Delete failed', error);
-      toast.error("We couldn't delete that book. Please try again.");
+      setDeleteError(true);
     }
   });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>My books</DialogTitle>
-          <DialogDescription>Every book you make is saved here. Open one to edit it or export it again.</DialogDescription>
+      <DialogContent className="make-shelf max-w-4xl gap-0 overflow-hidden p-0 sm:p-0" onOpenAutoFocus={event => {
+        event.preventDefault();
+        shelfTitle.current?.focus({ preventScroll: true });
+      }} onCloseAutoFocus={event => {
+        event.preventDefault();
+        onReturnFocus();
+      }}>
+        <DialogHeader className="make-shelf-header">
+          <p className="make-shelf-kicker">The Children’s Library</p>
+          <DialogTitle ref={shelfTitle} tabIndex={-1}>My books</DialogTitle>
+          <DialogDescription>Open a book to edit it, or download an available PDF.</DialogDescription>
         </DialogHeader>
-        {books === null ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground py-6"><Loader2 className="w-4 h-4 animate-spin" /> Loading your books...</div>
-        ) : books === 'error' ? (
-          <div className="py-6 space-y-4">
-            <p className="text-sm text-muted-foreground">Your books could not be loaded. Try again.</p>
-            <Button size="sm" variant="outline" onClick={() => { setBooks(null); void refresh(); }}>Try again</Button>
-          </div>
-        ) : books.length === 0 ? (
-          <div className="py-6 space-y-4">
-            <p className="text-sm text-muted-foreground">No saved books yet. Books are saved as soon as their pictures are ready.</p>
-            <Button size="sm" variant="outline" onClick={() => onOpenChange(false)}>Back to your story</Button>
-          </div>
-        ) : (
-          <ul className="divide-y max-h-[60vh] overflow-y-auto">
-            {books.map((book) => (
-              <li key={book.storyId} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="font-medium truncate">{book.title}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {book.pageCount} pages{book.pageSize ? ` · ${book.pageSize}` : ''} · saved {new Date(book.updatedAt).toLocaleDateString('en-GB')}
-                    {book.exportedAt ? ' · PDF ready' : ''}
-                  </div>
-                  {(() => {
-                    // Visible consumer of the saved incomplete state: a book
-                    // whose last save recorded missing pictures says so here.
-                    const bits = incompleteNotes(book);
-                    if (!bits.length) return null;
-                    return <div className="text-xs text-amber-800">{bits.join(' · ')}</div>;
-                  })()}
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" onClick={() => reopen(book)} disabled={!!busy}>
-                    {busy === `open:${book.storyId}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookOpen className="w-4 h-4 mr-1" />}Open
-                  </Button>
-                  {book.webPdfPath && (
-                    <Button size="sm" variant="outline" onClick={() => download(book)} disabled={!!busy}>
-                      <Download className="w-4 h-4 mr-1" />PDF
-                    </Button>
-                  )}
-                  <Button size="sm" variant="ghost" aria-label={`Delete ${book.title}`} onClick={() => remove(book)} disabled={!!busy}>
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="make-shelf-content">
+          {books === null ? (
+            <p role="status" className="make-shelf-empty"><Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> Loading your books…</p>
+          ) : books === 'error' ? (
+            <section className="make-shelf-empty">
+              <p role="alert">We couldn’t load your books.</p>
+              <Button size="sm" variant="outline" onClick={() => { shelfTitle.current?.focus(); setBooks(null); void refresh(); }}>Try again</Button>
+            </section>
+          ) : books.length === 0 ? (
+            <section className="make-shelf-empty">
+              <span aria-hidden="true" className="make-shelf-empty-icon"><BookOpen /></span>
+              <h3>A little space for big stories</h3>
+              <p>No saved books yet. Books you save will appear on this shelf.</p>
+              <Button size="sm" variant="outline" onClick={() => onOpenChange(false)}>Back to your story</Button>
+            </section>
+          ) : (
+            <>
+              <p className="make-shelf-count">{books.length} {books.length === 1 ? 'saved book' : 'saved books'}</p>
+              <ul className="make-shelf-books" aria-label="Saved books">
+                {books.map((book, index) => {
+                  const bits = book.isPlanDraft ? [] : incompleteNotes(book);
+                  const date = new Date(book.updatedAt);
+                  const hasDate = Number.isFinite(date.valueOf());
+                  const titleId = `shelf-book-${index}`;
+                  return (
+                    <li key={book.storyId} className="make-shelf-book" aria-labelledby={titleId}>
+                      <div className="make-shelf-spine" data-colour={coverColour(book.storyId)} aria-hidden="true">
+                        <BookOpen />
+                      </div>
+                      <div className="make-shelf-book-detail">
+                        <h3 id={titleId}>{book.title}</h3>
+                        <p className="make-shelf-meta">
+                          {book.pageCount} {book.pageCount === 1 ? 'page' : 'pages'}{book.pageSize ? ` · ${book.pageSize}` : ''}
+                          {hasDate && <> · Saved <time dateTime={date.toISOString()}>{shelfDate.format(date)}</time></>}
+                        </p>
+                        {book.isPlanDraft && <p className="make-shelf-incomplete">Story plan draft</p>}
+                        {book.webPdfPath && <p className="make-shelf-available">Last exported PDF</p>}
+                        {bits.length > 0 && <p className="make-shelf-incomplete">{bits.join(' · ')}</p>}
+                        <div className="make-shelf-actions">
+                          <Button size="sm" aria-describedby={titleId} onClick={() => reopen(book)} aria-disabled={!!busy}>
+                            {busy === `open:${book.storyId}` ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <BookOpen className="w-4 h-4" aria-hidden="true" />}Open
+                          </Button>
+                          {book.webPdfPath && (
+                            <Button size="sm" variant="outline" aria-describedby={titleId} onClick={() => download(book)} aria-disabled={!!busy}>
+                              <Download className="w-4 h-4" aria-hidden="true" />PDF
+                            </Button>
+                          )}
+                          <Button size="sm" variant="ghost" aria-label={`Delete ${book.title}`} aria-disabled={!!busy} onClick={event => {
+                            if (busyRef.current) return;
+                            deleteTrigger.current = event.currentTarget;
+                            focusShelfAfterDelete.current = false;
+                            setDeleteError(false);
+                            setDeleteTarget(book);
+                          }}>
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </div>
+        <AlertDialog open={!!deleteTarget} onOpenChange={next => { if (!next && !busyRef.current) setDeleteTarget(null); }}>
+          <AlertDialogContent className="make-shelf-confirm w-[calc(100%-1.5rem)]" onCloseAutoFocus={event => {
+            event.preventDefault();
+            if (focusShelfAfterDelete.current || !deleteTrigger.current?.isConnected) shelfTitle.current?.focus();
+            else deleteTrigger.current.focus();
+          }}>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete this book?</AlertDialogTitle>
+              <AlertDialogDescription className="[overflow-wrap:anywhere]">
+                This permanently removes “{deleteTarget?.title}” and any saved pictures and PDFs.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            {deleteError && <p role="alert">We couldn’t delete the book. Try again or cancel.</p>}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={!!busy}>Cancel</AlertDialogCancel>
+              <Button type="button" variant="destructive" aria-disabled={!!busy}
+                onClick={() => { if (deleteTarget) void remove(deleteTarget); }}>
+                {busy ? 'Deleting…' : 'Delete book'}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </DialogContent>
     </Dialog>
   );

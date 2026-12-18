@@ -30,7 +30,13 @@ export const supabase = {
       const filters: [string, unknown][] = [];
       const matching = () => rows().filter((r) => filters.every(([f, v]) => r[f] === v));
       const query = {
-        order: async () => ({ data: rows(), error: null }),
+        order: async () => {
+          if (table === 'books' && w().__shelfLoadFailures > 0) {
+            w().__shelfLoadFailures -= 1;
+            return { data: null, error: new Error('stub: shelf unavailable') };
+          }
+          return { data: rows(), error: null };
+        },
         eq: (field: string, value: unknown) => { filters.push([field, value]); return query; },
         limit: async (n: number) => ({ data: matching().slice(0, n), error: null }),
         single: async () => {
@@ -41,7 +47,13 @@ export const supabase = {
       return query;
     },
     upsert: async (row: unknown) => { (w().__writes ??= []).push(row); return { error: null }; },
-    delete: () => ({ eq: async () => ({ error: null }) }),
+    delete: () => ({ eq: async (field: string, value: unknown) => {
+      if (table === 'books' && field === 'story_id' && Array.isArray(w().__bookRows)) {
+        w().__bookRows = w().__bookRows.filter((r: { story_id: unknown }) => r.story_id !== value);
+        (w().__shelfDeletes ??= []).push(value);
+      }
+      return { error: null };
+    } }),
   }),
   auth: { getUser: async () => ({ data: { user: { id: 'verify-user' } } }) },
   functions: {
