@@ -17,6 +17,7 @@ interface StoryReaderProps {
 export function StoryReader({ title, pages, outline, startPage = 1, children }: StoryReaderProps) {
   const [index, setIndex] = useState(0);
   const [large, setLarge] = useState(false);
+  const previousPageButton = useRef<HTMLButtonElement>(null);
   const nextPageButton = useRef<HTMLButtonElement>(null);
   if (!pages.length) return null;
 
@@ -25,7 +26,13 @@ export function StoryReader({ title, pages, outline, startPage = 1, children }: 
   const page = pages[position];
   const illustration = page.imageLocked ? undefined : page.imageUrl;
   const chapter = chapterStartingAt(outline, page.page);
-  const turn = (next: number) => setIndex(Math.max(0, Math.min(next, last)));
+  const turn = (next: number) => {
+    const destination = Math.max(0, Math.min(next, last));
+    if (destination === 0 && document.activeElement === previousPageButton.current) {
+      nextPageButton.current?.focus();
+    }
+    setIndex(destination);
+  };
 
   return (
     <Dialog onOpenChange={open => {
@@ -72,10 +79,7 @@ export function StoryReader({ title, pages, outline, startPage = 1, children }: 
         <div className="make-reading-footer border-t">
           <div className="h-1 bg-[#e3e8d9]"><div className="h-full bg-[#52704f]" style={{ width: `${100 * (position + 1) / pages.length}%` }} /></div>
           <div className="flex items-center justify-between gap-2 p-3 sm:px-6">
-            <Button type="button" className="h-11 px-3" variant="outline" disabled={!position} onClick={() => {
-                if (position === 1) nextPageButton.current?.focus();
-                turn(position - 1);
-              }}>
+            <Button ref={previousPageButton} type="button" className="h-11 px-3" variant="outline" disabled={!position} onClick={() => turn(position - 1)}>
               <ArrowLeft aria-hidden="true" /> Previous
             </Button>
             <Button ref={nextPageButton} type="button" className="h-11 px-3" onClick={() => turn(position === last ? 0 : position + 1)}>
