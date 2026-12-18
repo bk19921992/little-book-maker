@@ -279,10 +279,11 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
   };
 
   return (
-    <div className="max-w-4xl mx-auto p-6 space-y-8 animate-fade-in">
-      <div className="flex flex-col gap-4 text-center sm:flex-row sm:items-center sm:justify-between">
+    <div className="max-w-4xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
+      <div className="make-stage-head flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-2">
-          <h1 className="text-4xl font-display font-bold text-gradient">
+          <p className="make-kicker">04 · Take it home</p>
+          <h1>
             Export Your Story
           </h1>
           <p className="text-lg text-muted-foreground">
@@ -295,41 +296,6 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
         </Button>
       </div>
 
-      {/* Story Summary */}
-      <Card className="story-card">
-        <CardHeader>
-          <CardTitle>Story Summary</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="space-y-1">
-              <div className="text-sm font-medium">Title</div>
-              <div className="text-sm text-muted-foreground">{storyTitle}</div>
-            </div>
-            <div className="space-y-1">
-              <div className="text-sm font-medium">Pages</div>
-              <div className="text-sm text-muted-foreground">{config.lengthPages} pages</div>
-            </div>
-            <div className="space-y-1">
-              <div className="text-sm font-medium">Page Size</div>
-              <div className="text-sm text-muted-foreground">{config.pageSize}</div>
-            </div>
-            <div className="space-y-1">
-              <div className="text-sm font-medium">Reading Level</div>
-              <div className="text-sm text-muted-foreground">{config.readingLevel}</div>
-            </div>
-          </div>
-          {config.personal.dedication && (
-            <div className="mt-4 p-3 bg-muted rounded-lg">
-              <div className="text-sm font-medium mb-1">Dedication</div>
-              <div className="text-sm text-muted-foreground italic">
-                {config.personal.dedication}
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
       {/* PDF Export */}
       <Card className="story-card">
         <CardHeader>
@@ -340,8 +306,8 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Badge variant="secondary">Web PDF and optional print-layout PDF</Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary" className="max-w-full whitespace-normal">Web PDF and optional print-layout PDF</Badge>
               <Badge variant="outline" className="text-story-nature border-story-nature">
                 Owned books can be exported again
               </Badge>
@@ -432,6 +398,41 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
               </Button>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Story Summary */}
+      <Card className="story-card">
+        <CardHeader>
+          <CardTitle>Story Summary</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="space-y-1">
+              <div className="text-sm font-medium">Title</div>
+              <div className="text-sm text-muted-foreground break-words">{storyTitle}</div>
+            </div>
+            <div className="space-y-1">
+              <div className="text-sm font-medium">Pages</div>
+              <div className="text-sm text-muted-foreground">{config.lengthPages} pages</div>
+            </div>
+            <div className="space-y-1">
+              <div className="text-sm font-medium">Page Size</div>
+              <div className="text-sm text-muted-foreground">{config.pageSize}</div>
+            </div>
+            <div className="space-y-1">
+              <div className="text-sm font-medium">Reading Level</div>
+              <div className="text-sm text-muted-foreground">{config.readingLevel}</div>
+            </div>
+          </div>
+          {config.personal.dedication && (
+            <div className="mt-4 p-3 bg-muted rounded-lg">
+              <div className="text-sm font-medium mb-1">Dedication</div>
+              <div className="text-sm text-muted-foreground italic">
+                {config.personal.dedication}
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
