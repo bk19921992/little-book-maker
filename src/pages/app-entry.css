@@ -318,3 +318,52 @@ html:root {
   .make-working-words { border-inline-start: 0; border-top: 1px solid #ded0b7; background: #fffdf7; }
   .make-working-leaf textarea.make-working-manuscript { font-size: 1.13rem; }
 }
+
+/* The personal shelf: abstract book cloth, no generated or stock covers. */
+.make-shelf[role="dialog"] {
+  display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(calc(100% - 1.25rem), 56rem);
+  max-height: min(88dvh, 48rem); padding: 0; border: 1px solid #263e34;
+  border-radius: .75rem; background: #fcf8f0; color: #202e28;
+}
+.make-shelf .make-shelf-header {
+  gap: .4rem; padding: 1.1rem 3.5rem 1rem 1.1rem; background: #263e34; color: #fffaf1;
+  text-align: start; border-bottom: 3px solid #ad7750;
+}
+.make-shelf-header h2 { font: 700 clamp(1.75rem, 4vw, 2.65rem)/1.05 Georgia, serif; }
+.make-shelf-header p:not(.make-shelf-kicker) { color: #f4ebd8; font-size: .9rem; line-height: 1.45; }
+.make-shelf-kicker { text-transform: uppercase; letter-spacing: .09em; font-size: .7rem; line-height: 1.35; font-weight: 800; }
+.make-shelf[role="dialog"] > button {
+  background: #fffaf1; color: #202e28; min-width: 44px; min-height: 44px; display: grid; place-items: center;
+  top: .55rem; right: .55rem;
+}
+.make-shelf-content { overflow-y: auto; overscroll-behavior: contain; padding: clamp(.7rem, 3vw, 1.4rem); }
+.make-shelf-content button { min-height: 44px; min-width: 44px; }
+.make-shelf-empty { display: grid; justify-items: center; gap: .7rem; padding: 1.5rem .75rem; text-align: center; }
+.make-shelf-empty h3 { font: 700 1.7rem/1.15 Georgia,serif; }
+.make-shelf-empty-icon { background: #e7eedf; padding: .75rem; border-radius: .4rem; color: #2b553f; }
+.make-shelf-count { padding-bottom: .55rem; font-size: .8rem; font-weight: 800; color: #645340; letter-spacing: .045em; }
+.make-shelf-books { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.make-shelf-book {
+  min-width: 0; display: grid; grid-template-columns: 3.6rem minmax(0, 1fr); gap: .72rem;
+  padding: .68rem; border: 1px solid #d8cfbe; border-inline-start: 0;
+  border-radius: .55rem; background: #fffdf7; box-shadow: 0 2px 0 #ebe2ce;
+}
+.make-shelf-spine {
+  align-self: start; display: grid; place-items: center; min-height: 5rem; color: #fffaf1; background: #345d47;
+  border-radius: .28rem .42rem .42rem .28rem; border-inline-start: .32rem solid #0005; border-bottom: .3rem solid #dfcc9f;
+  box-shadow: .16rem .18rem 0 #eadfc9;
+}
+.make-shelf-spine[data-colour="clay"] { background: #8a4437; }
+.make-shelf-spine[data-colour="plum"] { background: #5e4468; }
+.make-shelf-spine svg { width: 1.2rem; height: 1.2rem; }
+.make-shelf-book h3 { overflow-wrap: anywhere; font: 700 clamp(1.1rem, 2.6vw, 1.55rem)/1.15 Georgia,serif; }
+.make-shelf-meta { font-size: .78rem; color: #5c5043; margin-top: .24rem; }
+.make-shelf-available, .make-shelf-incomplete { margin-top: .4rem; font-size: .78rem; font-weight: 800; }
+.make-shelf-available { color: #285441; }
+.make-shelf-incomplete { color: #754112; }
+.make-shelf-actions { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .55rem; }
+@media (max-width: 680px) {
+  .make-shelf-books { grid-template-columns: minmax(0, 1fr); }
+  .make-shelf-book { grid-template-columns: 2.75rem minmax(0, 1fr); }
+  .make-shelf-spine { min-height: 4rem; }
+}
