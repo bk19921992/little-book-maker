@@ -29,6 +29,7 @@ interface SetupFormProps {
   onNext: () => void;
   canProceed: boolean;
   userId?: string | null;
+  returningFromCreate?: boolean;
 }
 
 export const SetupForm: React.FC<SetupFormProps> = ({
@@ -37,6 +38,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
   onNext,
   canProceed,
   userId,
+  returningFromCreate = false,
 }) => {
   const missingChoices = validateStoryConfig(config);
   const choiceTargets: Record<string, { id: string; label: string }> = {
@@ -48,7 +50,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
 
   const [newChild, setNewChild] = useState('');
   const [newCharacter, setNewCharacter] = useState('');
-  const [chapter, setChapter] = useState(0);
+  const [chapter, setChapter] = useState(returningFromCreate ? SETUP_CHAPTERS.length - 1 : 0);
   const [showChapterErrors, setShowChapterErrors] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const chapterErrors = missingChoices.filter(({ field }) => chapter === 0
@@ -60,10 +62,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
       setShowChapterErrors(true);
       return;
     }
-    if (chapter === 1 && next > chapter) {
-      if (newChild.trim()) addChild();
-      if (newCharacter.trim()) addCharacter();
-    }
+    if (chapter === 1 && next > chapter) flushPendingCast();
     setShowChapterErrors(false);
     setChapter(next);
     requestAnimationFrame(() => {
@@ -72,9 +71,9 @@ export const SetupForm: React.FC<SetupFormProps> = ({
     });
   };
 
-  const [showCustomTheme, setShowCustomTheme] = useState(false);
-  const [showCustomStoryType, setShowCustomStoryType] = useState(false);
-  const [showCustomSetting, setShowCustomSetting] = useState(false);
+  const [showCustomTheme, setShowCustomTheme] = useState(() => !!config.themeCustom);
+  const [showCustomStoryType, setShowCustomStoryType] = useState(() => !!config.storyType && !storyTypePresets.some(({ name }) => name === config.storyType));
+  const [showCustomSetting, setShowCustomSetting] = useState(() => !!config.setting && !settingPresets.some(({ name }) => name === config.setting));
 
   const addChild = () => {
     if (newChild.trim()) {
@@ -100,9 +99,8 @@ export const SetupForm: React.FC<SetupFormProps> = ({
     onConfigChange({ characters: newCharacters });
   };
 
-  // A typed-but-unadded name or character must not be silently dropped when
-  // the parent presses Create My Story: flush pending text first.
-  const handleCreate = () => {
+  // Keep typed-but-unadded values without duplicating an existing choice.
+  const flushPendingCast = () => {
     const pendingChild = newChild.trim();
     const pendingCharacter = newCharacter.trim();
     if (pendingChild || pendingCharacter) {
@@ -117,6 +115,10 @@ export const SetupForm: React.FC<SetupFormProps> = ({
       setNewChild('');
       setNewCharacter('');
     }
+  };
+
+  const handleCreate = () => {
+    flushPendingCast();
     onNext();
   };
 
