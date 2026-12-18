@@ -83,6 +83,28 @@ Secrets (`supabase secrets set NAME=value`):
 | `PRINT_ENABLED`, `PRINT_PRICE_PENCE`, `PEECHO_API_KEY`, `PEECHO_API_URL`, `PEECHO_OFFERING_ID_A5` (`_A4`, `_SQUARE`, `_LANDSCAPE`), `PRINT_MIN_PAGES`, `PRINT_PAGE_MULTIPLE` | printing | leave unset until step 6 |
 | `PRINT_PDF_ENABLED` | optional private print-layout PDF download | set to `true` to enable QA-checked print PDF downloads without enabling print checkout or orders |
 
+### Native artwork at trim size
+
+The image client validates three native sizes, 1024 × 1024, 1024 × 1536,
+and 1536 × 1024. The existing model pilot uses the square size. Higher
+native sizes and their cost for both generation and reference edits remain
+unverified, so print-resolution generation is unavailable.
+
+For the full-page placement in the print PDF, the current source sizes give
+the following effective resolution and visible source area. Framed art has
+its own DPI based on the physical draw size.
+
+| Trim format | Source pixels | Effective DPI | Source area visible | 150 DPI minimum | 300 DPI target |
+| --- | --- | ---: | ---: | --- | --- |
+| A5 portrait | 1024 × 1536 | 176 | 95% | 875 × 1241 | 1749 × 2481 |
+| A4 portrait | 1024 × 1536 | 124 | 94% | 1241 × 1754 | 2481 × 3508 |
+| A4 landscape | 1536 × 1024 | 124 | 94% | 1754 × 1241 | 3508 × 2481 |
+| 210 mm square | 1024 × 1024 | 124 | 100% | 1241 × 1241 | 2481 × 2481 |
+
+The pixel counts are geometric minimums rounded up on each axis.
+They do not establish which sizes a model accepts. Resampling a smaller
+source cannot add native detail. Print checkout and ordering remain off.
+
 ## 3. Stripe dashboard
 
 1. Developers -> Webhooks -> Add endpoint:
@@ -129,12 +151,10 @@ printing is live.
 
 ## Known limits
 
-- **Picture resolution.** Pictures are made at 1024x1536 / 1536x1024 px.
-  In print that is about 169 dpi at A5 (acceptable) and 120 dpi at A4, the
-  square and A4 landscape (below the 150 dpi floor; export QA fails them).
-  Sharp larger formats need AI upscaling of each picture (e.g. a Real-ESRGAN
-  service), which sends customers' pictures to another processor: a privacy
-  and cost decision. Until then, sell prints at A5.
+- **Picture resolution.** See the native artwork table above. Confirm the
+  generation and reference-edit provider supports the required dimensions,
+  then test effective DPI after placement and bleed at the final print size.
+  Keep print ordering disabled, including for A5.
 - **No receipts or refund flow** in the app (Stripe can email receipts:
   Settings -> Emails -> Successful payments).
 - **Subscriptions** are priced but switched off (`SUBSCRIPTIONS_ENABLED`).

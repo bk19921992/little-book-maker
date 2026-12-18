@@ -37,6 +37,25 @@ test('dpi checks: pass at 300, warn from 150, fail below', () => {
   assert.equal(dpiCheck('p1', 120).severity, 'fail');
 });
 
+test('trim-sized page DPI equals the actual cover-fit DPI, including when the page clips the art', () => {
+  const cases = [
+    { format: 'A5 portrait', pixels: { width: 1024, height: 1536 }, dpi: 176, visiblePercent: 95 },
+    { format: 'A4 portrait', pixels: { width: 1024, height: 1536 }, dpi: 124, visiblePercent: 94 },
+    { format: 'A4 landscape', pixels: { width: 1536, height: 1024 }, dpi: 124, visiblePercent: 94 },
+    { format: '210×210 mm square', pixels: { width: 1024, height: 1024 }, dpi: 124, visiblePercent: 100 },
+    { format: 'A4 landscape', pixels: { width: 1024, height: 1024 }, dpi: 88, visiblePercent: 71 },
+  ] as const;
+  for (const { format, pixels, dpi, visiblePercent } of cases) {
+    const [width, height] = pagePoints(format, false);
+    const scale = Math.max(width / pixels.width, height / pixels.height);
+    const draw = { width: pixels.width * scale, height: pixels.height * scale };
+    const visible = (width / draw.width) * (height / draw.height);
+    assert.equal(Math.round(visible * 100), visiblePercent, format);
+    assert.equal(effectiveDpi(pixels, draw), dpi, format);
+    assert.equal(effectiveDpi(pixels, { width, height }), dpi, format);
+  }
+});
+
 test('contain-fit: the whole picture survives, centred, cropping nothing', () => {
   // Landscape art (1536x1024, ratio 1.5) into a wide, short A4-landscape
   // split-page region (ratio ~1.86): height-bound, paper margins at the sides.
