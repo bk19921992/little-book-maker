@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, LogOut } from 'lucide-react';
+import { ArrowDown, BookOpen, LogOut } from 'lucide-react';
 import { useAppState } from '../state';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -132,9 +132,9 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   };
 
   return (
-    <div className="min-h-screen bg-gradient-soft">
+    <div className="make-studio min-h-screen">
       {/* Header */}
-      <header className="border-b bg-background/80 backdrop-blur-sm sm:sticky sm:top-0 z-50">
+      <header className="make-masthead sm:sticky sm:top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-4">
           <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
             <div className="flex items-center gap-2 sm:gap-3">
@@ -168,7 +168,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
               </div>
             )}
 
-            <nav aria-label="Book progress" className="w-full sm:w-auto">
+            <nav aria-label="Book progress" className="make-book-progress w-full sm:w-auto">
               <ol className="flex items-center gap-1 sm:gap-2">
                 {[
                   { key: 'setup', label: 'Set up' },
@@ -206,14 +206,15 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
       {/* Main Content */}
       <main className="py-6 sm:py-8">
         {currentStep === 'setup' && (
-          <section aria-label="Before you start" className="max-w-4xl mx-auto px-4 sm:px-6 mb-6">
-            <div className="flex items-center gap-4 rounded-2xl border bg-background p-4 sm:p-5">
-              <img src={heroImage} width="1429" height="804" alt="" className="hidden sm:block w-28 rounded-xl shrink-0" />
-              <div className="min-w-0">
-                <p className="font-display text-lg font-semibold">A story to make your own</p>
-                <p className="mt-1 text-sm text-muted-foreground">Choose the characters and setting, review the story, then download a PDF. Your first book is free. Each additional book, PDF included, costs £2.99. Printed orders are not available yet.</p>
-              </div>
-            </div>
+          <section aria-labelledby="make-hero-title" className="make-hero">
+            <p className="make-kicker">The Children’s Library · Book studio</p>
+            <h1 id="make-hero-title">Little books.<br />Big adventures.</h1>
+            <p className="make-hero-description">Make a story that could only be theirs. Choose a world, meet the characters and turn it into a picture book to read together.</p>
+            <figure className="make-hero-art">
+              <img src={heroImage} width="1429" height="804" alt="Two little dragons meet above an open storybook" fetchPriority="high" />
+            </figure>
+            <a className="make-hero-cta" href="#make-setup-title">Make my book <ArrowDown aria-hidden="true" size={18} /></a>
+            <p className="make-hero-price"><strong>First book free.</strong> Additional books £2.99, PDF included.</p>
           </section>
         )}
         {currentStep === 'setup' && savedBook && (
@@ -280,7 +281,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
       </main>
 
       {/* Footer */}
-      <footer className="border-t bg-background/50 py-6 sm:py-8 mt-12 sm:mt-16">
+      <footer className="make-footer border-t py-6 sm:py-8 mt-12 sm:mt-16">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 text-center text-muted-foreground">
           <p className="text-sm sm:text-base">Little books. Made for reading together.</p>
         </div>
