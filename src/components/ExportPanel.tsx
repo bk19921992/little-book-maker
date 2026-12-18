@@ -34,6 +34,7 @@ import { createExportOperationLock, routeExistingExport, type ExportOperation } 
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/context/AuthContext';
 import { continuityReadiness } from '../../supabase/functions/_shared/bookContinuity';
+import './ExportPanel.css';
 
 // Print stays hidden until Phase 5 - the server refuses orders while the flag is off too.
 const PRINT_ENABLED = PRINT_ORDERS_ENABLED;
@@ -279,16 +280,13 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
-      <div className="make-stage-head flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="export-page max-w-4xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
+      <div className="make-stage-head export-heading flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-2">
-          <p className="make-kicker">04 · Take it home</p>
-          <h1>
-            Export Your Story
-          </h1>
-          <p className="text-lg text-muted-foreground">
-            Download your storybook. Printed orders are coming soon.
-          </p>
+          <p className="make-kicker">04 · Your story is ready</p>
+          <h1>Keep this story close.</h1>
+          <p className="text-lg text-muted-foreground">Make a digital copy to read together now and revisit whenever you like.</p>
+          <p className="export-print-note">Printed books are coming soon.</p>
         </div>
         <Button variant="ghost" onClick={handleCreateAnother} disabled={isExportBusy} className="self-center sm:self-auto">
           <Package className="w-4 h-4 mr-2" />
@@ -297,23 +295,23 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
       </div>
 
       {/* PDF Export */}
-      <Card className="story-card">
+      <Card className="story-card export-card">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-primary" />
-            Export PDFs
+            Your keepsake
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="space-y-3">
+          <div className="export-intro space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary" className="max-w-full whitespace-normal">Web PDF and optional print-layout PDF</Badge>
+              <Badge variant="secondary" className="max-w-full whitespace-normal">Digital download</Badge>
               <Badge variant="outline" className="text-story-nature border-story-nature">
                 Owned books can be exported again
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground">
-              Generate a PDF for reading on screen. When a trim-size print-layout PDF is available and passes the print checks, you can download it separately.
+              Your story downloads as a PDF for reading on a screen. If a separate print-layout file is available and passes its checks, it will appear as an additional download.
             </p>
           </div>
 
@@ -349,12 +347,12 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
             </Alert>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 justify-between">
+          <div className="export-actions flex flex-wrap items-center gap-3 justify-between">
             <Button variant="outline" onClick={onBack} disabled={isExportBusy} className="w-full sm:w-auto">
               Back to Editor
             </Button>
 
-            <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="export-download-actions flex flex-col gap-3 sm:flex-row">
               {(!config.exports?.webPdfUrl || webPdfStatus === 'saved') && <Button
                 variant="ghost"
                 onClick={() => {
