@@ -20,6 +20,7 @@ export interface SavedBookSummary {
   pageCount: number;
   webPdfPath: string | null;
   printPdfPath: string | null;
+  isPlanDraft?: boolean;
   // Explicit incomplete state from the last save, surfaced in My books.
   incompletePages?: number[];
   incompleteCover?: boolean;
@@ -162,6 +163,7 @@ export async function listBooks(db: SupabaseClient): Promise<SavedBookSummary[]>
     pageCount: (row.config as StoredConfig)?.pages?.length ?? 0,
     webPdfPath: row.web_pdf_path,
     printPdfPath: row.print_pdf_path,
+    isPlanDraft: !!(row.config as StoredConfig)?.scenePlanDraft,
     incompletePages: (row.config as StoredConfig)?.incompletePages,
     incompleteCover: (row.config as StoredConfig)?.incompleteCover,
     hasPageArt: ((row.config as StoredConfig)?.pages ?? []).some((p) => p.imagePath && !p.imageLocked),
