@@ -370,3 +370,8 @@ html:root {
 .make-shelf-actions button[aria-disabled="true"], .make-shelf-confirm button[aria-disabled="true"] { opacity: .6; }
 .make-shelf-confirm[role="alertdialog"] { width: min(calc(100% - 1.5rem), 30rem); border-radius: .6rem; }
 .make-shelf-confirm button { min-height: 44px; }
+/* Keep the destructive confirmation AA on the light shelf. */
+.make-shelf-confirm {
+  --destructive: 7 62% 35%;
+  --destructive-foreground: 43 70% 97%;
+}
