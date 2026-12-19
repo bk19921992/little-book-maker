@@ -1,24 +1,28 @@
-import './create.css';
-import { FormEvent, ReactNode, useState, useEffect } from 'react';
+import { FormEvent, ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Loader2, LogIn, UserPlus } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import storyArt from '@/assets/storybook-hero.jpg';
 
 interface AuthGateProps {
   children: ReactNode;
+  fromPlan?: boolean;
 }
 
-export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
-  const { user, loading, mode, setMode, error, clearError, signIn, signUp } = useAuth();
+export const AuthGate: React.FC<AuthGateProps> = ({ children, fromPlan = false }) => {
+  const { user, loading, error, clearError, signIn, signUp } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [confirmationSent, setConfirmationSent] = useState(false);
-  useEffect(() => {
-    setMode(searchParams.get('mode') === 'sign-up' ? 'sign-up' : 'sign-in');
-  }, [searchParams, setMode]);
+  const mode = searchParams.get('mode') === 'sign-up' ? 'sign-up' : 'sign-in';
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousMode = useRef(mode);
+  useLayoutEffect(() => {
+    if (previousMode.current !== mode) heading.current?.focus();
+    previousMode.current = mode;
+  }, [mode]);
   const [formLoading, setFormLoading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -59,18 +63,19 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   }
 
   return (
-    <main className="make-auth min-h-screen flex items-center justify-center px-4 py-6">
-      <Card className="make-auth-card w-full max-w-md shadow-xl">
-        <CardHeader className="text-center space-y-2">
-          <Link to="/" className="text-sm underline underline-offset-4">Make home</Link>
-          <h1 className="text-2xl font-display font-semibold leading-none tracking-tight">
-            {mode === 'sign-in' ? 'Sign in to continue' : 'Create your account'}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Continue your story and find saved books in My books.
-          </p>
-        </CardHeader>
-        <CardContent>
+    <div className="make-account-room">
+      <aside className="make-account-frontispiece" aria-label="Your next step">
+        <p className="make-kicker">The Children’s Library</p>
+        <p className="make-account-invitation">{fromPlan ? 'From plan to picture book.' : 'A place for your little books.'}</p>
+        <p>{fromPlan ? 'Review your story plan before writing or illustrating.' : 'Find your saved books and pick up where you left off.'}</p>
+        <figure><img src={storyArt} width="1429" height="804" alt="" /></figure>
+      </aside>
+      <section className="make-account-form" aria-labelledby="make-account-title">
+        <header className="space-y-2">
+          <p className="make-kicker">Your account</p>
+          <h1 ref={heading} id="make-account-title" tabIndex={-1}>{mode === 'sign-in' ? 'Sign in' : 'Create your account'}</h1>
+          <p>{fromPlan ? 'Sign in or create an account to keep working on your story plan.' : mode === 'sign-in' ? 'Open your shelf or get back to your story.' : 'Create an account to make and save your books.'}</p>
+        </header>
           {confirmationSent && <p role="status" className="mb-4 rounded-lg bg-muted p-4 text-sm">Check your email for a confirmation link, then return here to sign in.</p>}
           <form className="space-y-4" onSubmit={handleSubmit}>
             <div className="space-y-2">
@@ -120,10 +125,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
             </Button>
           </form>
 
-          <div className="mt-4 text-center text-sm text-muted-foreground">
+          <div className="make-account-links">
             {mode === 'sign-in' ? (
               <button
-                className="text-primary font-medium"
+                className="text-primary font-medium underline underline-offset-4"
                 onClick={() => {
                   setSearchParams({ mode: 'sign-up' });
                   setConfirmationSent(false);
@@ -135,7 +140,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
               </button>
             ) : (
               <button
-                className="text-primary font-medium"
+                className="text-primary font-medium underline underline-offset-4"
                 onClick={() => {
                   setSearchParams({ mode: 'sign-in' });
                   setConfirmationSent(false);
@@ -147,8 +152,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
               </button>
             )}
           </div>
-        </CardContent>
-      </Card>
-    </main>
+        <Link to="/" className="make-account-home">Make home</Link>
+      </section>
+    </div>
   );
 };
