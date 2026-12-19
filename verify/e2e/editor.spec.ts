@@ -567,3 +567,71 @@ for (const width of [320, 375, 650, 1280]) {
     expect(await page.evaluate(() => Reflect.get(window, '__calls') ?? [])).toEqual([]);
   });
 }
+
+for (const [saveMode, message] of [
+  ['not_saved', 'Web PDF ready, but not saved to My books. Download a copy now.'],
+  ['unknown', 'Web PDF ready. We couldn’t confirm it was saved to My books. Download a copy now.'],
+] as const) {
+  test(`web PDF remains downloadable when shelf save is ${saveMode}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const storyId = 'pdf-recovery';
+    const config = {
+      ...baseConfig,
+      title: 'The Lantern Adventure',
+      storyId,
+      pages: [1, 2].map(page => ({ page, text: VALID, imagePath: `fixture/page-${page}.svg` })),
+      coverImagePath: 'fixture/cover.svg',
+      outline: outline(true),
+    };
+    await page.addInitScript(({ book, mode }) => Object.assign(window, {
+      __bookRows: [book],
+      __exportMode: mode,
+    }), { book: row(storyId, config, { title: config.title }), mode: saveMode });
+    await page.route('https://stub.invalid/web.pdf*', route => route.fulfill({
+      contentType: 'application/pdf',
+      headers: { 'Content-Disposition': 'attachment; filename="The Lantern Adventure-web.pdf"' },
+      body: '%PDF-1.4\n%%EOF\n',
+    }));
+
+    await page.goto('/app');
+    await page.getByRole('button', { name: 'My books' }).click();
+    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    const review = page.getByRole('region', { name: 'Whole-book continuity review' });
+    await review.getByRole('button', { name: 'Review the full sequence' }).click();
+    await review.getByLabel('Reviewer name').fill('Fixture Reviewer');
+    for (const label of ['Cover', 'Page 1', 'Page 2']) {
+      await review.getByRole('button', { name: label, exact: true }).click();
+      for (const fieldset of await review.locator('fieldset').all()) {
+        await fieldset.locator('select').selectOption({ label: 'Checked: consistent' });
+        await fieldset.locator('textarea').fill('Consistent with the adjacent artwork.');
+      }
+    }
+    await review.getByRole('button', { name: 'Save whole-book review' }).click();
+    await page.getByRole('button', { name: 'Export Story' }).click();
+
+    const prepare = page.getByRole('button', { name: 'Prepare PDF', exact: true });
+    await expect(prepare).toBeInViewport({ ratio: 1 });
+    // Deliver both activations before the disabled state can reach the DOM.
+    await prepare.evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
+    const checkout = page.getByRole('dialog');
+    await checkout.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(checkout).toHaveCount(0);
+    const recovery = page.getByRole('alert').filter({ hasText: message });
+    const download = recovery.getByRole('button', { name: 'Download Web PDF now' });
+    await expect(download).toBeInViewport({ ratio: 1 });
+    const activity = () => page.evaluate(() => Reflect.get(window, '__pdfActivity'));
+    expect(await activity()).toEqual(['readEntitlement', 'billing-checkout', 'exportPDF']);
+
+    const pendingDownload = page.waitForEvent('download');
+    await download.click();
+    const file = await pendingDownload;
+    expect(new URL(file.url()).pathname).toBe('/web.pdf');
+    expect(await file.failure()).toBeNull();
+    await expect(recovery).toBeVisible();
+    await expect(checkout).toHaveCount(0);
+    expect(await activity()).toEqual(['readEntitlement', 'billing-checkout', 'exportPDF']);
+  });
+}
