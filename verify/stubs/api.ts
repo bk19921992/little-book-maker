@@ -38,8 +38,15 @@ export const api = {
   reviewImages: async (items: { label: string }[]) => ({
     reviews: items.map((t) => ({ label: t.label, pass: w().__reviewMode !== 'fail', issues: [] })),
   }),
-  // window.__exportMode = 'block' simulates the server's fail-closed 422.
+  // Recovery modes leave the temporary web PDF available even if saving fails.
   exportPDF: async () => {
+    (w().__pdfActivity ??= []).push('exportPDF');
+    if (w().__exportMode === 'not_saved') {
+      return { webPdfUrl: 'https://stub.invalid/web.pdf', saved: false, saveStatus: 'not_saved' };
+    }
+    if (w().__exportMode === 'unknown') {
+      return { webPdfUrl: 'https://stub.invalid/web.pdf', saved: false };
+    }
     if (w().__exportMode === 'block') throw new Error('Page 2 needs a picture before exporting.');
     return { webPdfUrl: 'https://stub.invalid/web.pdf', printPdfUrl: 'https://stub.invalid/print.pdf', saved: true, saveStatus: 'saved' };
   },

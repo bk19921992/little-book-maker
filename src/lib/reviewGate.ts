@@ -65,13 +65,21 @@ export async function recheckUnreviewedImages(api: ReviewApi, config: StoryConfi
   const cover = verdicts.get('cover');
   if (!cover && targets.some((target) => target.label === 'cover')) stillUnchecked = true;
   if (cover) {
-    if (!cover.pass) Object.assign(updates, { coverImageUrl: undefined, coverImageReview: undefined });
+    if (!cover.pass) Object.assign(updates, { coverImageUrl: undefined, coverImageReview: undefined, coverStyle: undefined });
     else if (cover.skipped) stillUnchecked = true;
     else updates.coverImageReview = 'passed';
   }
 
+  // Removing art changes the book that was reviewed. Require a fresh review
+  // before opening checkout, even if a fallback cover could be generated.
+  if (failedPages.length || cover?.pass === false) {
+    updates.continuityReview = undefined;
+    updates.exports = undefined;
+  }
   const blockMessage = failedPages.length
     ? `The picture${failedPages.length > 1 ? 's' : ''} on page${failedPages.length > 1 ? 's' : ''} ${failedPages.join(', ')} didn't pass our quality check. Please regenerate ${failedPages.length > 1 ? 'them' : 'it'} in the editor before exporting.`
+    : cover?.pass === false
+      ? 'The cover picture didn’t pass its check. Return to the editor to review the book without that picture before exporting.'
     : stillUnchecked
       ? "Our picture checker is busy right now, so some illustrations haven't been checked yet. Please try again in a few minutes - you won't be charged until they pass."
       : missingPicturesMessage(nextPages);

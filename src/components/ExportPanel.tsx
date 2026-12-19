@@ -84,25 +84,25 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
   const [showExportCheckout, setShowExportCheckout] = useState(false);
   const [showPrintCheckout, setShowPrintCheckout] = useState(false);
 
-  const exportPDF = async (operation: ExportOperation) => {
+  const exportPDF = async (operation: ExportOperation, book = config) => {
     const lock = exportOperationLockRef.current!;
     const current = () => lock.isCurrent(operation);
     try {
-      if (!config.pages || config.pages.length === 0) {
+      if (!book.pages || book.pages.length === 0) {
         toast.error('No pages to export');
         return;
       }
-      if (!config.storyId) {
+      if (!book.storyId) {
         toast.error('This book is missing its id - please go back and generate again.');
         return;
       }
 
-      const continuity = await continuityReadiness({...config, pages:config.pages || []}, config.continuityReview);
+      const continuity = await continuityReadiness({...book, pages:book.pages || []}, book.continuityReview);
       if (!current()) return;
       if (!continuity.ready) { toast.error('Whole-book continuity review is missing, stale or has unresolved issues. Return to the editor.'); return; }
       setIsExporting(true);
       setExportError(null);
-      const response = await api.exportPDF(config, config.pages, config.storyId, true, config.coverImageUrl);
+      const response = await api.exportPDF(book, book.pages, book.storyId, true, book.coverImageUrl);
       if (!current()) return;
       const {url, status: saveStatus} = readWebPdfResult(response);
       onConfigChange({
@@ -154,9 +154,9 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
         const { updates, blockMessage } = await recheckUnreviewedImages(api, config);
         if (!current()) return;
         imageUpdates = updates;
+        if (Object.keys(updates).length) onConfigChange(updates);
         if (blockMessage) {
           setImageCheckMessage(blockMessage);
-          toast.error(blockMessage);
           return;
         }
       } catch (error) {
@@ -168,12 +168,12 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
         return;
       }
       if (!current()) return;
-      if (Object.keys(imageUpdates).length) onConfigChange(imageUpdates);
+      const checkedBook = { ...config, ...imageUpdates };
       // Save the book to the account before the customer pays, so a paid book
       // survives a closed tab. A save failure is not a reason to block them.
       if (user && config.storyId) {
         try {
-          await saveBook(supabase, user.id, config);
+          await saveBook(supabase, user.id, checkedBook);
         } catch (saveError) {
           console.error('Saving the book before checkout failed', saveError);
         }
@@ -187,7 +187,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
         await routeExistingExport(supabase, operation.userId, operation.storyId,
           async () => {
             if (!current()) return;
-            await exportPDF(operation);
+            await exportPDF(operation, checkedBook);
           },
           () => {
             if (!current()) return;

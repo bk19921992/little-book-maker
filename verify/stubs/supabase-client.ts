@@ -38,7 +38,10 @@ export const supabase = {
           return { data: rows(), error: null };
         },
         eq: (field: string, value: unknown) => { filters.push([field, value]); return query; },
-        limit: async (n: number) => ({ data: matching().slice(0, n), error: null }),
+        limit: async (n: number) => {
+          if (table === 'entitlements') (w().__pdfActivity ??= []).push('readEntitlement');
+          return { data: matching().slice(0, n), error: null };
+        },
         single: async () => {
           const row = matching()[0];
           return row ? { data: row, error: null } : { data: null, error: new Error('stub: row not found') };
@@ -60,7 +63,10 @@ export const supabase = {
     invoke: async (name: string) => {
       // The durable billing-checkout endpoint answers the first book as a
       // free claim the account now owns.
-      if (name === 'billing-checkout') return { data: { state: 'owned', free: true }, error: null };
+      if (name === 'billing-checkout') {
+        (w().__pdfActivity ??= []).push('billing-checkout');
+        return { data: { state: 'owned', free: true }, error: null };
+      }
       if (name === 'billing-intent') return { data: { clientSecret: null, amount: 0, currency: 'gbp', free: true }, error: null };
       return { data: { success: true, approved: true, free: true }, error: null };
     },
