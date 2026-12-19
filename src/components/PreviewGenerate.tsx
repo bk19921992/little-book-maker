@@ -89,7 +89,6 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
       const guestConfig = { ...config, storyId, scenePlanDraft: { outline: planResponse.outline, styleBible: planResponse.styleBible, format: planResponse.format, issues: [] } };
       onConfigChange({ storyId, scenePlanDraft: guestConfig.scenePlanDraft });
       saveGuestDraft(guestConfig);
-      toast.success('Your story plan is ready. Create a free account to bring it to life.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to plan the story');
     } finally {
@@ -381,8 +380,8 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
         <h1>
           Bring your story to life
         </h1>
-        <p className="text-lg text-muted-foreground">
-          {isGenerating ? 'We’re working on your book.' : config.scenePlanDraft ? 'Review your plan before continuing.' : 'Check your choices before continuing.'}
+        <p role={user ? undefined : 'status'} className="text-lg text-muted-foreground">
+          {isGenerating ? (user ? 'We’re working on your book.' : 'We’re planning your story.') : config.scenePlanDraft ? 'Review your plan before continuing.' : 'Check your choices before continuing.'}
         </p>
       </div>
 
@@ -417,7 +416,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            <p role="status" className="font-medium">
+            <p role={user ? 'status' : undefined} className="font-medium">
               {currentStep === 'planning' ? 'Planning your story' :
                 currentStep === 'writing' ? 'Writing your pages' :
                 currentStep === 'complete' ? 'Ready to review' :

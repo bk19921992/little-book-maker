@@ -145,7 +145,7 @@ html:root {
   .make-studio[data-signed-in=true] .make-hero .make-hero-art { max-width: 36svh; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .make-studio *, .make-auth * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .make-studio *, .sprout-auth-overlay * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 #make-setup-title:focus-visible { outline: 2px solid var(--studio-rust); outline-offset: .2rem; border-radius: .25rem; }
 .make-setup-progress {
@@ -425,4 +425,44 @@ html:root {
   .make-studio .export-heading { padding-bottom: .6rem; }
   .make-studio .export-page .export-card { margin-top: .8rem; }
   .make-studio .export-card .export-actions { margin-top: .7rem; }
+}
+
+/* Account handover: a book plate alongside a small, quiet form. */
+.make-account-room {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); max-width: 62rem;
+  margin: clamp(.75rem, 4vh, 2.75rem) auto 2rem; color: #202e28;
+  border: 1px solid #d8cfbe; border-radius: .72rem; background: #fffdf7; overflow: hidden;
+}
+.make-account-frontispiece { background: #263e34; color: #fffaf1; padding: clamp(1.25rem, 4vw, 2.6rem); }
+.make-account-frontispiece .make-kicker { color: #f1d1a6; }
+.make-account-invitation { margin: .5rem 0; font: 700 clamp(2rem, 4.5vw, 3.5rem)/1.05 Georgia,serif; }
+.make-account-frontispiece figure { margin-top: 1.15rem; padding: .32rem; border: 1px solid #c8ab83; }
+.make-account-frontispiece img { display: block; width: 100%; height: auto; }
+.make-account-form { min-width: 0; display: grid; align-content: center; gap: .9rem; padding: clamp(1.1rem, 4vw, 2.4rem); }
+.make-account-form h1 { font: 700 clamp(2rem, 4vw, 3rem)/1 Georgia,serif; letter-spacing: -.035em; }
+.make-account-form input { background: #fcf8f0; }
+.make-account-links { border-top: 1px solid #d8cfbe; padding-top: .35rem; }
+.make-account-home { width: max-content; padding: .4rem 0; font-size: .85rem; text-decoration: underline; text-underline-offset: .2rem; }
+@media (max-width: 680px) {
+  .make-account-room { grid-template-columns: minmax(0, 1fr); margin: .3rem .75rem 1.25rem; }
+  .make-account-frontispiece { padding: .85rem 1.1rem; }
+  .make-account-invitation { font-size: 1.65rem; margin: .25rem 0; }
+  .make-account-frontispiece figure { display: none; }
+}
+@media (min-width: 681px) and (max-width: 1024px) {
+  .make-account-room { margin-inline: 1rem; }
+}
+
+.make-account-form input { font-size: 1rem; }
+.make-account-form button[type="submit"] { background: #9d3627; color: #fffdf7; }
+.make-account-form button[type="submit"]:hover { background: #7f2b20; }
+@media (max-width: 680px) {
+  .make-account-frontispiece { display: none; }
+  .make-account-form { gap: .7rem; }
+  .make-account-form form > div + div { margin-top: .65rem; }
+}
+.make-account-form h1:focus-visible {
+  outline: none;
+  text-decoration: underline .1em #9d3627;
+  text-underline-offset: .19em;
 }
