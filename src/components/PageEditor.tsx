@@ -154,7 +154,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({
       }
       if (!repair.jobId) {
         if (!repair.startKey) throw new Error('The drawing job has no saved request key.');
-        const reference = pickReferenceImage(pages.filter(p => p.imageReview === 'passed'), targetPages.length === 1 ? targetPages[0] : -1);
+        const reference = pickReferenceImage(pages.filter(p => !targetPages.includes(p.page)), targetPages.length === 1 ? targetPages[0] : -1, outline.sceneLedger);
         const { jobId } = await api.startImageJob(book.pageSize, book.pageLayout, prompts, targetCover, imageConfig(book), storyId, reference, outline.sceneLedger, book.title, repair.startKey);
         if (jobId !== repair.startKey) throw new Error('Server did not confirm the saved illustration request.');
         repair = { ...repair, jobId };

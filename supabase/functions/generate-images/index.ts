@@ -7,7 +7,7 @@ import { AuthError, requireUser, serviceClient, unauthorisedResponse } from "../
 import { getCorsHeaders } from "../_shared/cors.ts"
 import { claimBook, bookPaymentRequired } from "../_shared/bookGate.ts"
 import { checkAndRecordUsage, tooManyRequestsResponse } from "../_shared/usage.ts"
-import { buildItems, MAX_ATTEMPTS, runStep, summarise, type AttemptWorker } from "./jobs.ts"
+import { buildItems, canAnchorIllustrations, MAX_ATTEMPTS, runStep, summarise, type AttemptWorker } from "./jobs.ts"
 import { SupabaseJobStore } from "./jobStore.ts"
 import { acceptedReferenceImage, BACK_COVER_REVIEW_BRIEF, BACK_COVER_REVIEW_LABEL, buildAnatomyPrompt, buildBackCoverPrompt, buildCoverArtDirectionPrompt, buildCoverPrompt, buildPagePrompt, buildReviewPrompt, buildStyleBible, coverCastRule, COVER_REVIEW_BRIEF, COVER_REVIEW_LABEL, pickBackCoverSubject, type ImagePrompt, ART_DIRECTION_SKIPPED, artDirectionEnabled, artDirectionOutcome, interpretArtDirectionResponse, interpretReviewResponse, OPENAI_SIZES, pageScene, type ReviewVerdict, type ReviewContext, type StoryConfig, styleProfile, withReviewFeedback } from "./prompts.ts"
 import { ART_DIRECTION_TEST_MODEL, isServiceRoleRequest, runArtDirectionSelfTest } from "./artDirectionTest.ts"
@@ -658,7 +658,7 @@ Page text: ${promptData.text}` : ''),
           continue
         }
         // A rejected page never becomes the visual reference for later pages.
-        if (!referenceUrl) {
+        if (!referenceUrl && canAnchorIllustrations(review)) {
           referenceUrl = url
         }
         images.push({ page: promptData.page, url, review })

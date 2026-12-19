@@ -1,3 +1,4 @@
+import type { SceneLedger } from '../../supabase/functions/_shared/sceneLedger.ts';
 import type { StoryConfig, StoryPage } from '../types';
 
 // Only the config fields generate-images reads. Sending the full config would
@@ -23,11 +24,28 @@ export const imageConfig = (config: StoryConfig): ImageConfig => ({
   },
 });
 
-// Reference for regenerating one page: the earliest OTHER page that already
-// has an accepted illustration (the page being replaced may be the bad one).
-// The earliest page mirrors the whole-book chain, where page order decides
-// the reference.
-export const pickReferenceImage = (pages: StoryPage[], pageNumber: number): string | undefined =>
-  [...pages]
-    .filter((p) => p.page !== pageNumber && p.imageUrl?.startsWith('data:image/'))
-    .sort((a, b) => a.page - b.page)[0]?.imageUrl;
+// A single-page redraw should not import absent characters or the wrong
+// outfit. Prefer the largest matching subset, then the earliest page.
+export function pickReferenceImage(
+  pages: StoryPage[], pageNumber: number, ledger?: SceneLedger,
+): string | undefined {
+  const target = ledger?.scenes?.find(scene => scene.page === pageNumber);
+  const candidates = pages.filter(p => p.page !== pageNumber && !p.imageLocked &&
+    p.imageReview === 'passed' && p.imageUrl?.startsWith('data:image/'));
+  let best: StoryPage | undefined;
+  let bestCount = -1;
+  for (const page of candidates) {
+    const scene = ledger?.scenes?.find(s => s.page === page.page);
+    if (target) {
+      if (!scene?.characters?.length || !scene.characters.every(id =>
+        target.characters?.includes(id) && scene.outfits?.[id] &&
+        scene.outfits[id] === target.outfits?.[id])) continue;
+    }
+    const count = target ? scene!.characters.length : 0;
+    if (count > bestCount || (count === bestCount && best && page.page < best.page)) {
+      best = page;
+      bestCount = count;
+    }
+  }
+  return best?.imageUrl;
+}

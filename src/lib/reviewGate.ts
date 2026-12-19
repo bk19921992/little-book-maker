@@ -33,11 +33,11 @@ export async function recheckUnreviewedImages(api: ReviewApi, config: StoryConfi
         return {
           label: `page:${p.page}`, url: p.imageUrl!,
           brief: [`Page ${p.page} illustration`, ...wardrobe.map(description => `Scene wardrobe: ${description}`), `Page text: ${p.text}`].join('\n'),
-          reference: pickReferenceImage(pages.filter((q) => q.imageReview !== 'unreviewed'), p.page),
+          reference: pickReferenceImage(pages, p.page, config.outline?.sceneLedger),
         };
       }),
     ...(config.coverImageUrl && config.coverImageReview === 'unreviewed'
-      ? [{ label: 'cover', url: config.coverImageUrl, brief: 'front cover illustration', reference: pickReferenceImage(pages.filter((q) => q.imageReview !== 'unreviewed'), -1) }]
+      ? [{ label: 'cover', url: config.coverImageUrl, brief: 'front cover illustration', reference: pickReferenceImage(pages, -1) }]
       : []),
   ];
   if (!targets.length) return { updates: {}, blockMessage: missingPicturesMessage(pages) };

@@ -311,3 +311,20 @@ test('a seven-picture pilot job completes with no retry after an illustration fa
   assert.equal(seen.filter(s => s.item.item_key === 'page:2').length, 1)
   assert.equal(store.item('trial', 'cover').status, 'done')
 });
+
+test('an outage retains page art for recheck without making it the reference or spending another attempt', async () => {
+  const store = new MemoryStore()
+  store.create('j1', [{ page: 1 }, { page: 2 }], true)
+  const seen: Array<string | null> = []
+  const worker = async ({ item, reference }: AttemptInput<unknown, Prompt>) => {
+    seen.push(reference)
+    return { url: item.item_key, review: { pass: true, skipped: item.page === 1, issues: [] } }
+  }
+  await drain(store, worker)
+  await runStep(store, worker, 'j1', 'u1')
+  assert.deepEqual(seen, [null, null, 'page:2'])
+  const items = await store.listItems('j1')
+  assert.equal(items[0].review?.skipped, true)
+  assert.equal(items[0].image_url, 'page:1')
+  assert.ok(items.every(item => item.attempts === 1))
+})

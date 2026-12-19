@@ -10,7 +10,7 @@
 //
 // Behaviour is the same as the single-request path:
 //  - items run strictly in order (pages ascending, cover last);
-//  - the first ACCEPTED page becomes the visual reference for later items
+//  - the first REVIEWED and accepted page becomes the visual reference for later items
 //    (unless the job was started with a reference, e.g. an editor redo);
 //  - a rejected attempt feeds its issues into the next attempt's prompt;
 //  - after MAX_ATTEMPTS the item fails CLOSED: no image, an error entry.
@@ -30,6 +30,12 @@ export interface ItemReview {
   pass: boolean
   issues: string[]
   skipped?: boolean
+}
+
+// An outage leaves the image available for later review, but it must not
+// determine the appearance of every subsequent picture in the book.
+export function canAnchorIllustrations(review: ItemReview): boolean {
+  return review.pass === true && !review.skipped
 }
 
 export interface JobItem<P = unknown> {
@@ -176,7 +182,7 @@ export async function runStep<R, P>(
       // wall-clock kill or styling failure then costs at most the style.
       await store.updateItem(jobId, next.item_key, patch)
       // A rejected page never becomes the reference; the cover never does.
-      if (next.page !== null && !job.reference_url) await store.setReferenceIfUnset(jobId, url)
+      if (next.page !== null && !job.reference_url && canAnchorIllustrations(review)) await store.setReferenceIfUnset(jobId, url)
       let coverStyle: unknown
       if (next.page === null && afterAcceptedCover && (await store.getJob(jobId, userId))?.status === 'running') {
         try {
