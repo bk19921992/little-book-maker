@@ -20,19 +20,20 @@ function BookAppInner() {
     const dialog = authDialog.current;
     if (!showAuth || !dialog) return;
     dialog.showModal();
+    dialog.querySelector<HTMLElement>('#make-account-title')?.focus({ preventScroll: true });
     return () => dialog.close();
   }, [showAuth]);
   return (
     <>
       {!loading && <StoryGenerator onRequestAuth={() => { setSearchParams({ mode: 'sign-up' }); setAuthRequested(true); }} />}
       {showAuth && (
-        <dialog ref={authDialog} onCancel={closeAuth} className="sprout-auth-overlay" aria-label="Sign in or create your account">
+        <dialog ref={authDialog} onCancel={closeAuth} className="sprout-auth-overlay" aria-labelledby="make-account-title">
           <div className="sprout-auth-overlay-bar">
             <button type="button" className="sprout-auth-overlay-back" onClick={closeAuth}>
               &larr; Keep building without an account
             </button>
           </div>
-          <AuthGate>{null}</AuthGate>
+          <AuthGate fromPlan={authRequested}>{null}</AuthGate>
         </dialog>
       )}
     </>
