@@ -103,3 +103,15 @@ test('pre-export review includes scene footwear even if the story never names th
   assert.match(briefs.get('page:2') || '', /Scene wardrobe: child: blue dungarees, green shoes/);
   assert.doesNotMatch(briefs.get('page:3') || '', /green shoes/);
 });
+
+test('rejected cover invalidates the prior review and downloads before any checkout', async () => {
+  const { api } = reviewer({ cover: { pass: false } });
+  const config = book();
+  config.pages = config.pages!.map(p => ({ ...p, imageReview: 'passed' }));
+  const result = await recheckUnreviewedImages(api, config);
+  assert.match(result.blockMessage!, /cover picture/);
+  for (const key of ['coverImageUrl', 'coverStyle', 'exports', 'continuityReview'] as const) {
+    assert.equal(Object.prototype.hasOwnProperty.call(result.updates, key), true);
+    assert.equal(result.updates[key], undefined);
+  }
+});

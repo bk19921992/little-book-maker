@@ -569,10 +569,12 @@ for (const width of [320, 375, 650, 1280]) {
 }
 
 for (const [saveMode, message] of [
+  ['cover_rejected', 'The cover picture didn’t pass its check.'],
+  ['owned', 'Web PDF ready, but not saved to My books. Download a copy now.'],
   ['not_saved', 'Web PDF ready, but not saved to My books. Download a copy now.'],
   ['unknown', 'Web PDF ready. We couldn’t confirm it was saved to My books. Download a copy now.'],
 ] as const) {
-  test(`web PDF remains downloadable when shelf save is ${saveMode}`, async ({ page }) => {
+  test(`PDF export recovery and checkout guard: ${saveMode}`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     const storyId = 'pdf-recovery';
     const config = {
@@ -581,11 +583,14 @@ for (const [saveMode, message] of [
       storyId,
       pages: [1, 2].map(page => ({ page, text: VALID, imagePath: `fixture/page-${page}.svg` })),
       coverImagePath: 'fixture/cover.svg',
+      coverImageReview: saveMode === 'cover_rejected' ? 'unreviewed' : 'passed',
       outline: outline(true),
     };
     await page.addInitScript(({ book, mode }) => Object.assign(window, {
       __bookRows: [book],
-      __exportMode: mode,
+      __exportMode: mode === 'owned' ? 'not_saved' : mode,
+      __reviewMode: mode === 'cover_rejected' ? 'fail' : 'pass',
+      __entitlements: mode === 'owned' ? [{ user_id: 'verify-user', story_id: book.story_id, item: 'export', id: 'owned' }] : [],
     }), { book: row(storyId, config, { title: config.title }), mode: saveMode });
     await page.route('https://stub.invalid/web.pdf*', route => route.fulfill({
       contentType: 'application/pdf',
@@ -617,13 +622,23 @@ for (const [saveMode, message] of [
       button.click();
     });
     const checkout = page.getByRole('dialog');
-    await checkout.getByRole('button', { name: 'Continue', exact: true }).click();
+    if (saveMode === 'cover_rejected') {
+      await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible();
+      await expect(checkout).toHaveCount(0);
+      expect(await page.evaluate(() => Reflect.get(window, '__pdfActivity') ?? [])).toEqual([]);
+      await page.getByRole('button', { name: 'Back to Editor' }).click();
+      await expect(page.getByRole('img', { name: 'Current cover illustration' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Export Story' })).toBeDisabled();
+      return;
+    }
+    if (saveMode !== 'owned') await checkout.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(checkout).toHaveCount(0);
+    const expectedActivity = saveMode === 'owned' ? ['readEntitlement', 'exportPDF'] : ['readEntitlement', 'billing-checkout', 'exportPDF'];
     const recovery = page.getByRole('alert').filter({ hasText: message });
     const download = recovery.getByRole('button', { name: 'Download Web PDF now' });
     await expect(download).toBeInViewport({ ratio: 1 });
     const activity = () => page.evaluate(() => Reflect.get(window, '__pdfActivity'));
-    expect(await activity()).toEqual(['readEntitlement', 'billing-checkout', 'exportPDF']);
+    expect(await activity()).toEqual(expectedActivity);
 
     const pendingDownload = page.waitForEvent('download');
     await download.click();
@@ -632,6 +647,6 @@ for (const [saveMode, message] of [
     expect(await file.failure()).toBeNull();
     await expect(recovery).toBeVisible();
     await expect(checkout).toHaveCount(0);
-    expect(await activity()).toEqual(['readEntitlement', 'billing-checkout', 'exportPDF']);
+    expect(await activity()).toEqual(expectedActivity);
   });
 }
