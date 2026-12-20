@@ -1,6 +1,10 @@
 import type { SetupChapter } from './StoryChoices';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, BookOpen, LogOut } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Beginnings } from './Beginnings';
+import { manualChoices, starterConfig } from '../lib/homeChoices';
+import { homeMilestone } from '../lib/homeExperiment';
 import { useAppState } from '../state';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -27,19 +31,35 @@ interface StoryGeneratorProps {
 
 export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth }) => {
   const { user, signOut } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // A book whose illustrations were still being made when the page closed
+  // or reloaded (see lib/generationCheckpoint.ts).
+  const [savedBook, setSavedBook] = useState<GenerationCheckpoint | null>(() => loadCheckpoint());
+  const [starter] = useState(() => savedBook ? null : starterConfig(location.state?.quickPicks));
+  useEffect(() => {
+    // Consume preset handoff once. A refresh must not undo subsequent edits.
+    if (location.state?.quickPicks || location.state?.manualPicks) {
+      navigate(location.pathname + location.search + location.hash, { replace: true, state: null });
+    }
+  }, [location, navigate]);
   const {
     state,
     updateConfig,
     setStep,
     canProceedToNext,
     resetState,
-  } = useAppState(user?.id ?? null);
+  } = useAppState(user?.id ?? null, starter, savedBook ? undefined : manualChoices(location.state?.manualPicks));
 
   const { currentStep, config } = state;
 
-  // A book whose illustrations were still being made when the page closed
-  // or reloaded (see lib/generationCheckpoint.ts).
-  const [savedBook, setSavedBook] = useState<GenerationCheckpoint | null>(() => loadCheckpoint());
+  const [opening, setOpening] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    return !user && !savedBook && currentStep === 'setup' && !config.storyType && !config.setting &&
+      !config.characters.length && !config.themePreset && !location.hash &&
+      !['mode', 'setup', 'code', 'token_hash'].some(key => params.has(key));
+  });
+  const showBeginning = opening && !user && currentStep === 'setup' && !savedBook;
   const [resuming, setResuming] = useState<GenerationCheckpoint | null>(null);
   const resumeSavedBook = () => {
     if (!savedBook) return;
@@ -86,7 +106,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
       observer.disconnect();
       window.removeEventListener('resize', update);
     };
-  }, []);
+  }, [showBeginning]);
 
   const savingBook = useRef<Promise<unknown>>(Promise.resolve());
   const queueBookSave = (userId: string, book: StoryConfig) => {
@@ -121,14 +141,24 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   }, [user, config, currentStep, editorBusy]);
 
   useEffect(() => {
-    if (currentStep === 'setup' && setupChapter !== null) {
+    if (currentStep === 'setup' && (setupChapter !== null || location.hash === '#make-setup-title')) {
       const heading = document.getElementById('make-setup-title');
       heading?.focus({ preventScroll: true });
       heading?.scrollIntoView({ block: 'start' });
     } else {
       window.scrollTo(0, 0);
     }
-  }, [currentStep, setupChapter]);
+  }, [currentStep, setupChapter, location.hash]);
+
+  // Milestones reflect an actual transition. Opening a saved book in the
+  // editor is not a new plan, and a PDF link is not a verified purchase.
+  useEffect(() => {
+    if (currentStep === 'preview' && !config.scenePlanDraft && !config.pages?.length) {
+      homeMilestone('review');
+      const title = document.querySelector<HTMLElement>('.make-preview h1');
+      if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+    }
+  }, [currentStep, config.scenePlanDraft, config.pages?.length]);
 
   const handleNext = () => {
     switch (currentStep) {
@@ -137,6 +167,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
         setStep('preview');
         break;
       case 'preview':
+        homeMilestone('editor');
         setStep('edit');
         break;
       case 'edit':
@@ -159,6 +190,19 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
         break;
     }
   };
+
+  if (showBeginning) {
+    return <Beginnings
+      onFullSetup={picks => { updateConfig(manualChoices(picks)); setOpening(false); setSetupChapter(0); }}
+      onReview={picks => {
+        const selected = starterConfig(picks);
+        setOpening(false);
+        if (!selected) { setSetupChapter(0); return; }
+        updateConfig(selected);
+        setStep('preview');
+      }}
+    />;
+  }
 
   return (
     <div className="make-studio min-h-screen" data-signed-in={!!user}>
@@ -293,7 +337,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
             }}
             resume={resuming}
             onResumeHandled={() => setResuming(null)}
-            onRequestAuth={onRequestAuth}
+            onRequestAuth={() => { homeMilestone('join'); onRequestAuth?.(); }}
           />
         )}
         
@@ -315,7 +359,10 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
         {currentStep === 'export' && (
           <ExportPanel
             config={config}
-            onConfigChange={updateConfig}
+            onConfigChange={updates => {
+              if (updates.exports?.webPdfUrl) homeMilestone('pdf');
+              updateConfig(updates);
+            }}
             onReset={() => {
               setSetupChapter(null);
               resetState();

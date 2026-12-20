@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('guest setup works at phone width, including keyboard focus and draft choices', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(() => Object.assign(window, { __makeGuest: true }));
-  await page.goto('/app');
+  await page.goto('/app?setup=full');
   const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await expect(page.getByRole('heading', { level: 1, name: /Little books/ })).toBeVisible();
   await expect(page.getByText('First book free.')).toBeVisible();
@@ -52,7 +52,7 @@ test('guest setup works at phone width, including keyboard focus and draft choic
 
 test('return from Create preserves the step and reveals custom values', async ({ page }) => {
   await page.addInitScript(() => Object.assign(window, { __makeGuest: true }));
-  await page.goto('/app');
+  await page.goto('/app?setup=full');
   await page.getByRole('button', { name: 'Custom story type' }).click();
   await page.getByRole('textbox', { name: 'Describe your story type' }).fill('First bicycle ride');
   await page.getByRole('button', { name: 'Custom setting' }).click();
@@ -76,7 +76,7 @@ test('return from Create preserves the step and reveals custom values', async ({
 
 test('cast Continue does not duplicate already-added names or characters', async ({ page }) => {
   await page.addInitScript(() => Object.assign(window, { __makeGuest: true }));
-  await page.goto('/app');
+  await page.goto('/app?setup=full');
   await page.getByRole('button', { name: /^Adventure / }).click();
   await page.getByRole('button', { name: /^Library corner/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -103,7 +103,7 @@ test('cast Continue does not duplicate already-added names or characters', async
 test('review links return directly to each setup chapter without starting a job', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(() => Object.assign(window, { __makeGuest: true }));
-  await page.goto('/app');
+  await page.goto('/app?setup=full');
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
   await button(/^Adventure /).click();
   await button(/^Library corner/).click();

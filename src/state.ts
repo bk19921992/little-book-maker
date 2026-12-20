@@ -61,7 +61,7 @@ const createSetupState = (choices?: Partial<StoryConfig>): AppState => ({
   errors: [],
 });
 
-export const useAppState = (owner: string | null) => {
+export const useAppState = (owner: string | null, starter?: Partial<StoryConfig> | null, manual?: Partial<StoryConfig>) => {
   const [previousOwner, setPreviousOwner] = useState(owner);
   const [state, setState] = useState<AppState>(() => {
     const draft = loadGuestDraft();
@@ -69,7 +69,12 @@ export const useAppState = (owner: string | null) => {
       try { localStorage.removeItem(GUEST_DRAFT_KEY); } catch { /* ignore */ }
       return draft;
     }
-    return createSetupState(loadSetupRecovery(owner) ?? undefined);
+    // A parked plan above always wins over an incoming shortcut.
+    if (starter) {
+      const quick = createSetupState(starter);
+      if (validateStoryConfig(quick.config).length === 0) return { ...quick, currentStep: 'preview' };
+    }
+    return createSetupState({ ...loadSetupRecovery(owner), ...manual });
   });
 
   if (previousOwner !== owner) {

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function openGuestPlan(page: Page) {
-  await page.goto('/app');
+  await page.goto('/app?setup=full');
   await page.getByRole('button', { name: /^Bedtime / }).click();
   await page.getByRole('button', { name: /^Library corner/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();

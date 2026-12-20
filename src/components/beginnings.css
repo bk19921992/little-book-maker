@@ -1,0 +1,1101 @@
+@font-face {
+  font-family: "Beginnings Sans";
+  src: url("/beginnings/0.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Beginnings Sans";
+  font-weight: 700;
+  src: url("/beginnings/2.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Beginnings Serif";
+  src: url("/beginnings/3.ttf") format("truetype");
+  font-display: swap;
+}
+
+.beginnings * {
+  box-sizing: border-box;
+}
+
+.beginnings {
+  margin: 0;
+  font: 16px/1.45 "Beginnings Sans", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  --paper: #fcf6e7;
+  --ink: #1a382e;
+  --accent: #ae361c;
+  --btn: #fff9ed;
+  --rule: color-mix(in srgb, currentColor 20%, transparent);
+  min-height: 100vh;
+  min-height: 100svh;
+  --focus: #086199;
+  --focus-inner: #fff;
+}
+
+.beginnings.B {
+  --paper: #f4f6eb;
+  --ink: #173c33;
+  --accent: #205b47;
+}
+
+.beginnings.C {
+  --paper: #ece8ff;
+  --ink: #32205d;
+  --accent: #5427b5;
+}
+
+.beginnings.D {
+  --paper: #131b40;
+  --ink: #fff2dc;
+  --accent: #ffcf67;
+  --btn: #131b40;
+  background: radial-gradient(ellipse at 35% 52%, #293362, transparent 72%), var(--paper);
+  --focus: #ffcf67;
+  --focus-inner: #131b40;
+}
+
+.beginnings button,
+.beginnings input,
+.beginnings select,
+.beginnings a {
+  font: inherit;
+  color: inherit;
+}
+
+.beginnings button,
+.beginnings a {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.beginnings button {
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 44px;
+  font-weight: bold;
+}
+
+.beginnings button:hover,
+.beginnings a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.beginnings button:focus-visible,
+.beginnings a:focus-visible,
+.beginnings select:focus-visible,
+.beginnings input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--focus-inner);
+}
+
+.beginnings svg,
+.beginnings img {
+  display: block;
+}
+
+.beginnings h1,
+.beginnings h2,
+.beginnings p {
+  margin: 0;
+}
+
+.beginnings h1,
+.beginnings h2,
+.beginnings .serif {
+  font: normal clamp(48px, 5.9vw, 89px)/1.02 "Beginnings Serif", Georgia, serif;
+  letter-spacing: -.053em;
+  text-wrap: balance;
+}
+
+.beginnings h2 {
+  font-size: clamp(30px, 3.6vw, 52px);
+}
+
+.beginnings h1:focus {
+  outline: none;
+}
+
+.beginnings > header,
+.beginnings > main,
+.beginnings > footer {
+  width: min(1170px, 90%);
+  margin: auto;
+}
+
+.beginnings > header,
+.beginnings > footer,
+.beginnings .row,
+.beginnings .logo,
+.beginnings .cta,
+.beginnings .tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.beginnings > header {
+  padding: 24px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.beginnings .logo {
+  font: normal 37px "Beginnings Serif";
+  letter-spacing: -.065em;
+  gap: 9px;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.beginnings .logo svg {
+  width: 37px;
+  color: var(--accent);
+}
+
+.beginnings .library {
+  font: 700 11px/1.2 "Beginnings Sans";
+  text-align: left;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  border-left: 1px solid var(--rule);
+  padding-left: 14px;
+  margin-left: 6px;
+}
+
+.beginnings .tools {
+  font-size: 15px;
+  gap: 30px;
+}
+
+.beginnings .pill,
+.beginnings .cta {
+  border-radius: 50px;
+  border: 1px solid var(--rule);
+  padding: 0 22px;
+}
+
+.beginnings .pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.beginnings .cta {
+  font-size: 18px;
+  min-height: 58px;
+  font-weight: 700;
+  background: var(--accent);
+  color: var(--btn);
+  border: 0;
+  gap: 26px;
+  padding: 0 26px;
+  justify-content: center;
+  text-align: center;
+  max-width: 100%;
+}
+
+.beginnings .cta:hover {
+  filter: brightness(1.1);
+  text-decoration: none;
+}
+
+.beginnings .arrow {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.beginnings .kicker {
+  font: bold 12px/1.4 "Beginnings Sans";
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.beginnings .kicker span {
+  font-size: 18px;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+.beginnings .price {
+  font-size: 15px;
+  margin-top: 15px;
+}
+
+.beginnings .intro {
+  font-size: clamp(18px, 1.55vw, 22px);
+  max-width: 435px;
+  text-wrap: pretty;
+  margin: 22px 0 30px;
+}
+
+/* Cover and shared hero layout */
+.beginnings .hero {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 5%;
+  padding: clamp(52px, 7vh, 90px) 0;
+}
+
+.beginnings .hero .kicker {
+  margin-bottom: 23px;
+}
+
+.beginnings .hero h1 em {
+  color: var(--accent);
+  font-style: normal;
+}
+
+.beginnings .visual {
+  text-align: center;
+  position: relative;
+}
+
+.beginnings .cover {
+  display: block;
+  position: relative;
+  width: 78%;
+  max-width: 408px;
+  border-radius: 4px 13px 13px 4px;
+  transform: rotate(5deg);
+  margin: auto;
+  background: #ffdc77;
+  color: #382817;
+  box-shadow: inset 1px 0 #0003, 1px 3px #b07936, 3px 7px #fff9eb, 3px 9px #bdac8f, 4px 11px #fff9ef, 5px 15px #884121, 8px 26px 22px #67331640;
+  overflow: hidden;
+}
+
+.beginnings .cover:before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 7%;
+  background: linear-gradient(90deg, #541e1544, #fff3 22%, #5a341d33 60%, transparent);
+  z-index: 1;
+}
+
+.beginnings .cover strong {
+  display: block;
+  padding: 8% 6% 6% 10%;
+  font: normal clamp(29px, 3.4vw, 50px)/.99 "Beginnings Serif";
+  letter-spacing: -.045em;
+}
+
+.beginnings .cover img,
+.beginnings .tile img,
+.beginnings .sample img,
+.beginnings .stamp img {
+  width: 100%;
+}
+
+.beginnings .cover:after {
+  content: '✦    MAKE    ✦';
+  display: block;
+  padding: 3%;
+  font: 700 10px "Beginnings Sans";
+  letter-spacing: .24em;
+}
+
+.beginnings .peek {
+  margin-top: 33px;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.beginnings .spark {
+  position: absolute;
+  left: 0;
+  top: 16%;
+  font-size: 54px;
+  color: #d67032;
+}
+
+.beginnings .spark.r {
+  left: auto;
+  right: 0;
+  top: 72%;
+  font-size: 36px;
+}
+
+.beginnings > footer {
+  padding: 22px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+
+.beginnings > footer button {
+  font-size: 14px;
+}
+
+/* Story type shelf */
+.beginnings .shelf {
+  text-align: center;
+  padding: 46px 0;
+}
+
+.beginnings .shelf h1 {
+  font-size: clamp(48px, 5vw, 75px);
+  margin: 12px 0;
+}
+
+.beginnings .shelf .price {
+  margin: 0 auto 32px;
+}
+
+.beginnings .tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.beginnings .tile {
+  text-align: left;
+  overflow: hidden;
+  border-radius: 110px 110px 16px 16px;
+  background: #fffdf3;
+  border: 1px solid #22382d36;
+  box-shadow: 0 5px 0 #1b3a2d13;
+  transition: transform .18s;
+}
+
+.beginnings .tile:hover {
+  transform: translateY(-5px);
+  text-decoration: none;
+}
+
+.beginnings .tile .row {
+  padding: 22px 24px;
+  gap: 8px;
+}
+
+.beginnings .tile strong {
+  display: block;
+  font: normal clamp(25px, 2.6vw, 40px) "Beginnings Serif";
+  letter-spacing: -.045em;
+}
+
+.beginnings .tile small {
+  display: block;
+  font-size: 15px;
+  font-weight: 400;
+  margin-top: 3px;
+}
+
+.beginnings .tile .arrow {
+  background: #244c3e;
+  color: white;
+  border-radius: 50%;
+  padding: 11px;
+  width: 44px;
+  height: 44px;
+}
+
+.beginnings .shelf .peek {
+  margin-top: 20px;
+}
+
+/* Editable sentence */
+.beginnings .studio {
+  padding: 5vh 0;
+}
+
+.beginnings .studio h1 {
+  font-family: "Beginnings Sans";
+  font-weight: 700;
+  font-size: clamp(44px, 5vw, 72px);
+  letter-spacing: -.07em;
+  margin: 13px 0 32px;
+}
+
+.beginnings .canvas {
+  border-radius: 28px;
+  background: #fffcf6;
+  padding: 4%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 6%;
+}
+
+.beginnings .sentence {
+  font: normal clamp(30px, 3.35vw, 54px)/1.65 "Beginnings Serif";
+  letter-spacing: -.035em;
+}
+
+.beginnings .slot {
+  font: inherit;
+  color: #5427b5;
+  letter-spacing: inherit;
+  line-height: 1.18;
+  border-bottom: 2px dashed;
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.beginnings .slot:after {
+  content: '⌄';
+  font: 700 .68em "Beginnings Sans";
+  margin-left: 6px;
+}
+
+.beginnings .slot:hover {
+  text-decoration: none;
+  background: #e8e0ff;
+}
+
+.beginnings .studio .cta {
+  margin-top: 26px;
+}
+
+.beginnings .stamp {
+  transform: rotate(4deg);
+  padding: 12px;
+  background: #fff;
+  box-shadow: 0 10px 26px #48285630;
+  border: 1px solid #dfd7d1;
+}
+
+.beginnings .stamp span {
+  display: block;
+  font: normal 24px "Beginnings Serif";
+  text-align: center;
+  padding: 15px 0 3px;
+}
+
+/* Bedtime sample */
+.beginnings.D .hero {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 7%;
+}
+
+.beginnings.D h1 {
+  font-size: clamp(48px, 5vw, 76px);
+}
+
+.beginnings .sample {
+  position: relative;
+}
+
+.beginnings .sample img {
+  border-radius: 50% 50% 9px 9px;
+  outline: 1px solid #f1c87280;
+  outline-offset: 7px;
+}
+
+.beginnings.D .sample p {
+  font: normal clamp(20px, 2vw, 30px)/1.28 "Beginnings Serif";
+  margin: 24px auto 12px;
+  max-width: 490px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.beginnings .turn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  font-size: 14px;
+}
+
+.beginnings .turn button {
+  width: 44px;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.beginnings .turn button:first-child svg {
+  transform: rotate(180deg);
+}
+
+.beginnings .alt {
+  margin-top: 6px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Setup steps and review */
+.beginnings .flow {
+  max-width: 760px;
+  margin: auto;
+  padding: 40px 0;
+}
+
+.beginnings .flow h1 {
+  font-size: clamp(40px, 4vw, 58px);
+  margin: 18px 0 25px;
+}
+
+.beginnings .progress {
+  height: 5px;
+  background: var(--rule);
+  margin: 10px 0 28px;
+  border-radius: 5px;
+}
+
+.beginnings .progress div {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 5px;
+}
+
+.beginnings .choice {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 18px;
+  border: 1px solid var(--rule);
+  border-radius: 15px;
+  width: 100%;
+  padding: 12px 18px;
+  margin: 12px 0;
+  min-height: 74px;
+  font-size: 21px;
+}
+
+.beginnings .choice:hover,
+.beginnings .choice[aria-pressed=true] {
+  box-shadow: 0 0 0 2px var(--accent);
+  text-decoration: none;
+}
+
+.beginnings .choice img {
+  width: 90px;
+  border-radius: 9px;
+  flex: none;
+}
+
+.beginnings .choice .arrow {
+  margin-left: auto;
+}
+
+.beginnings .swatch {
+  display: flex;
+  gap: 3px;
+}
+
+.beginnings .swatch i {
+  width: 22px;
+  height: 35px;
+  border-radius: 5px;
+}
+
+.beginnings .flow .cta {
+  margin: 24px 0 0;
+}
+
+.beginnings .detail-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.beginnings .review {
+  border-bottom: 1px solid var(--rule);
+  padding: 15px 0;
+  text-align: left;
+  width: 100%;
+}
+
+.beginnings .review small {
+  font-weight: 400;
+  display: block;
+}
+
+.beginnings .review u {
+  color: var(--accent);
+}
+
+/* Sample and setup dialogs */
+.beginnings > dialog {
+  background: var(--paper);
+  color: var(--ink);
+  border: none;
+  border-radius: 20px;
+  padding: 28px;
+  width: min(490px, 94%);
+  max-height: 92dvh;
+  margin: auto;
+  overflow-y: auto;
+}
+
+.beginnings > dialog::backdrop {
+  background: #15122a99;
+}
+
+.beginnings > dialog h2 {
+  font-size: 34px;
+}
+
+.beginnings > dialog p {
+  margin: 14px 0;
+}
+
+.beginnings > dialog img {
+  border-radius: 10px;
+  width: 100%;
+}
+
+.beginnings > dialog .cta {
+  margin-top: 18px;
+}
+
+.beginnings .close {
+  font-size: 26px;
+  min-width: 44px;
+}
+
+@media (max-width: 940px) {
+  .beginnings .tiles {
+    gap: 12px;
+  }
+
+  .beginnings .tile .row {
+    padding: 14px;
+  }
+
+  .beginnings .tile small {
+    font-size: 13px;
+  }
+
+  .beginnings .hero {
+    gap: 2%;
+  }
+
+  .beginnings .price {
+    font-size: 14px;
+  }
+
+  .beginnings .cover {
+    width: 84%;
+  }
+
+  .beginnings .spark {
+    font-size: 27px;
+  }
+
+  .beginnings .tools {
+    gap: 14px;
+  }
+
+  .beginnings .tile .arrow {
+    width: 34px;
+    height: 34px;
+    padding: 7px;
+  }
+}
+
+@media (max-width: 740px) {
+  .beginnings > header {
+    padding: 8px 0;
+  }
+
+  .beginnings .logo {
+    font-size: 30px;
+    gap: 5px;
+  }
+
+  .beginnings .logo svg {
+    width: 26px;
+  }
+
+  .beginnings .library,
+  .beginnings .spark {
+    display: none;
+  }
+
+  .beginnings .tools {
+    font-size: 13px;
+    gap: 13px;
+  }
+
+  .beginnings .pill {
+    padding: 0 11px;
+  }
+
+  .beginnings .hero,
+  .beginnings.D .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 23px 0;
+    text-align: center;
+    gap: 20px;
+  }
+
+  .beginnings .hero .copy {
+    display: contents;
+  }
+
+  .beginnings .hero .kicker {
+    display: none;
+  }
+
+  .beginnings h1,
+  .beginnings.D h1,
+  .beginnings .shelf h1,
+  .beginnings .studio h1 {
+    font-size: clamp(34px, 9.6vw, 56px);
+  }
+
+  .beginnings .intro {
+    margin: 0 auto;
+    font-size: 16px;
+    max-width: 355px;
+  }
+
+  .beginnings .hero .visual {
+    order: 1;
+  }
+
+  .beginnings .hero .action {
+    order: 2;
+  }
+
+  .beginnings .cta {
+    font-size: 16px;
+    width: 100%;
+    min-height: 50px;
+    gap: 12px;
+  }
+
+  .beginnings .price {
+    font-size: 13px;
+    margin: 9px 0 0;
+  }
+
+  .beginnings .cover {
+    width: min(48vw, 24vh, 222px);
+  }
+
+  .beginnings .cover strong {
+    font-size: clamp(15px, 2.5vh, 24px);
+  }
+
+  .beginnings .cover:after {
+    font-size: 7px;
+  }
+
+  .beginnings .peek {
+    margin-top: 16px;
+    font-size: 14px;
+  }
+
+  .beginnings .hero {
+    gap: 12px;
+  }
+
+  .beginnings .hero .peek {
+    margin-bottom: -6px;
+  }
+
+  .beginnings .shelf {
+    padding: 23px 0;
+  }
+
+  .beginnings .shelf .price {
+    margin-bottom: 18px;
+    font-size: 14px;
+  }
+
+  .beginnings .shelf h1 {
+    margin: 7px auto 12px;
+  }
+
+  .beginnings .shelf .tiles {
+    grid-template-columns: 1fr;
+  }
+
+  .beginnings .shelf .tile {
+    display: grid;
+    grid-template-columns: 30% 1fr;
+    border-radius: 13px;
+  }
+
+  .beginnings .shelf .tile img {
+    height: 100%;
+    object-fit: cover;
+    min-height: 70px;
+  }
+
+  .beginnings .tile .row {
+    padding: 9px 12px;
+  }
+
+  .beginnings .tile strong {
+    font-size: clamp(20px, 5vw, 27px);
+  }
+
+  .beginnings .tile .arrow {
+    width: 27px;
+    height: 27px;
+    padding: 6px;
+  }
+
+  .beginnings .tile small {
+    font-size: 12px;
+  }
+
+  .beginnings .shelf .peek {
+    margin-top: 9px;
+  }
+
+  .beginnings .canvas {
+    display: flex;
+    flex-direction: column-reverse;
+    padding: 18px;
+    gap: 18px;
+    border-radius: 18px;
+  }
+
+  .beginnings .studio {
+    text-align: center;
+    padding: 22px 0;
+  }
+
+  .beginnings .studio h1 {
+    margin: 5px 0 18px;
+  }
+
+  .beginnings .studio .stamp {
+    width: 128px;
+    padding: 4px;
+  }
+
+  .beginnings .stamp span {
+    font-size: 13px;
+    padding: 4px;
+  }
+
+  .beginnings .sentence {
+    font-size: clamp(22px, 6.3vw, 34px);
+    line-height: 1.48;
+  }
+
+  .beginnings .slot {
+    min-height: 44px;
+  }
+
+  .beginnings .studio .cta {
+    margin-top: 12px;
+  }
+
+  .beginnings.D .sample {
+    order: 1;
+  }
+
+  .beginnings .sample img {
+    margin: 5px auto 0;
+    width: min(54vw, 27vh, 260px);
+    outline-offset: 4px;
+  }
+
+  .beginnings.D .sample p {
+    margin: 13px auto 5px;
+    font-size: 18px;
+    max-width: 360px;
+  }
+
+  .beginnings.D .intro {
+    display: none;
+  }
+
+  .beginnings .flow {
+    padding: 18px 0;
+  }
+
+  .beginnings .flow h1 {
+    font-size: 34px;
+    margin: 15px 0;
+  }
+
+  .beginnings .progress {
+    margin-bottom: 16px;
+  }
+
+  .beginnings .choice {
+    padding: 10px;
+    font-size: 17px;
+    min-height: 60px;
+    gap: 11px;
+  }
+
+  .beginnings .choice img {
+    width: 68px;
+  }
+
+  .beginnings .swatch i {
+    width: 14px;
+    height: 24px;
+  }
+
+  .beginnings > footer {
+    font-size: 12px;
+    gap: 4px;
+    padding: 12px 0;
+  }
+
+  .beginnings > dialog {
+    padding: 17px;
+  }
+
+  .beginnings > dialog h2 {
+    font-size: 27px;
+  }
+
+  .beginnings .kicker {
+    font-size: 10px;
+  }
+
+  .beginnings .review {
+    padding: 10px 0;
+  }
+  .beginnings .tile .row>span {
+    min-width: 0;
+  }
+
+  .beginnings .hero .copy .price {
+    margin-top: 8px;
+  }
+
+  .beginnings .studio .slot {
+    font-size: .97em;
+  }
+}
+
+@media (max-height: 640px) and (max-width: 740px) {
+  .beginnings .hero,
+  .beginnings .studio,
+  .beginnings .shelf {
+    padding: 14px 0;
+    gap: 9px;
+  }
+
+  .beginnings .intro {
+    font-size: 14px;
+  }
+
+  .beginnings .studio .stamp {
+    display: none;
+  }
+
+  .beginnings .studio h1 {
+    margin: 6px 0 10px;
+  }
+
+  .beginnings .sentence {
+    font-size: 22px;
+  }
+
+  .beginnings .hero .peek {
+    margin-top: 10px;
+  }
+
+  .beginnings .sample img {
+    width: 22vh;
+  }
+
+  .beginnings .price {
+    font-size: 12px;
+  }
+
+  .beginnings .flow h1 {
+    font-size: 29px;
+  }
+
+  .beginnings .choice {
+    margin: 9px 0;
+  }
+
+  .beginnings .choice img {
+    width: 55px;
+  }
+
+  .beginnings.D .sample p {
+    font-size: 16px;
+  }
+
+  .beginnings .shelf h1 {
+    font-size: 31px;
+  }
+
+  .beginnings .shelf .tile small {
+    display: none;
+  }
+}
+
+@media (min-width: 941px) {
+  .beginnings .shelf {
+    padding: 32px 0;
+  }
+
+  .beginnings .shelf .tiles {
+    max-width: 1060px;
+    margin: auto;
+  }
+
+  .beginnings .shelf .price {
+    margin-bottom: 22px;
+  }
+
+  .beginnings .shelf .tile .row {
+    padding: 17px 20px;
+  }
+}
+
+@media (max-width: 365px) {
+  .beginnings .shelf .price {
+    font-size: 12px;
+  }
+
+  .beginnings .shelf .tile img {
+    min-height: 62px;
+  }
+
+  .beginnings .shelf .tile .row {
+    padding: 6px 10px;
+  }
+
+  .beginnings .shelf .tile small {
+    display: none;
+  }
+
+  .beginnings .hero .price {
+    font-size: 12px;
+  }
+
+  .beginnings .studio .slot {
+    font-size: 20px;
+  }
+
+  .beginnings .choice .swatch i {
+    width: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beginnings .tile {
+    transition: none;
+  }
+}
