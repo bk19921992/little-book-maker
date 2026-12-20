@@ -244,7 +244,14 @@
   .make-preview[data-review] .make-stage-head { margin-bottom: .5rem; }
 }
 
-.make-preview[data-review=plan] .make-preview-actions {
+.make-preview[data-review] .make-stage-head .plan-warning {
+  color: var(--studio-rust);
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.make-preview[data-review=plan] .make-preview-actions,
+.make-preview[data-review=choices]:has(.plan-warning) .make-preview-actions {
   position: sticky;
   bottom: 0;
   z-index: 10;
@@ -259,7 +266,8 @@
   text-underline-offset: .2rem;
 }
 .make-preview[data-review=plan] .make-preview-actions .plan-sign-in:hover { background: #e6eddf; }
-.make-preview[data-review=plan] :is(input, textarea, select, button, summary) { scroll-margin-bottom: 6.25rem; }
+.make-preview[data-review=plan] :is(input, textarea, select, button, summary),
+.make-preview[data-review=choices]:has(.plan-warning) :is(button, summary) { scroll-margin-bottom: 6.25rem; }
 @media (max-width: 639px) {
   .make-preview[data-review=plan] .make-preview-actions {
     display: grid;

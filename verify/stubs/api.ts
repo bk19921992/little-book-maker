@@ -32,7 +32,7 @@ function bedtimePlan() {
 export const api = {
   planStory: async (config: { themePreset?: string }, storyId: string) => {
     (w().__plans ??= []).push({ theme: config.themePreset, storyId });
-    if (w().__mode === 'guest-plan-error') throw new Error('Could not preview the new plan.');
+    if (w().__mode === 'guest-plan-error') throw new Error('[story-plan] Failed to send a request to the Edge Function');
     return {
       outline: w().__mode === 'guest-plan' ? bedtimePlan() : { pages: [
         { page: 1, imagePrompt: 'scene one', visualBrief: 'one' },
