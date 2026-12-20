@@ -30,17 +30,21 @@ function bedtimePlan() {
 }
 
 export const api = {
-  planStory: async () => ({
-    outline: w().__mode === 'guest-plan' ? bedtimePlan() : { pages: [
-      { page: 1, imagePrompt: 'scene one', visualBrief: 'one' },
-      { page: 2, imagePrompt: 'scene two', visualBrief: 'two' },
-    ] },
-    styleBible: { summary: 'stub bible' },
-    format: undefined,
-    // window.__mode === 'sceneless' replays the server's 422 recovery shape:
-    // the draft comes back for local repair, nothing paid starts.
-    ...(w().__mode === 'sceneless' ? { needsSceneRepair: true, issues: ['A structured whole-book scene plan is missing.'] } : {}),
-  }),
+  planStory: async (config: { themePreset?: string }, storyId: string) => {
+    (w().__plans ??= []).push({ theme: config.themePreset, storyId });
+    if (w().__mode === 'guest-plan-error') throw new Error('Could not preview the new plan.');
+    return {
+      outline: w().__mode === 'guest-plan' ? bedtimePlan() : { pages: [
+        { page: 1, imagePrompt: 'scene one', visualBrief: 'one' },
+        { page: 2, imagePrompt: 'scene two', visualBrief: 'two' },
+      ] },
+      styleBible: { summary: 'stub bible' },
+      format: undefined,
+      // window.__mode === 'sceneless' replays the server's 422 recovery shape:
+      // the draft comes back for local repair, nothing paid starts.
+      ...(w().__mode === 'sceneless' ? { needsSceneRepair: true, issues: ['A structured whole-book scene plan is missing.'] } : {}),
+    };
+  },
   writeStory: async () => ({
     pages: w().__mode === 'textfix'
       ? [{ page: 1, text: VALID }, { page: 2, text: 'Pip naps.' }] // no server flags: the client gate must catch page 2

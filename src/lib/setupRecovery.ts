@@ -62,6 +62,7 @@ export function loadSetupRecovery(owner: string | null, entry?: string) {
     if (saved.version === VERSION && saved.owner === owner && saved.choices) {
       return {
         choices: setupChoices(saved.choices),
+        editingPlanAt: typeof saved.editingPlanAt === 'number' ? saved.editingPlanAt : undefined,
         // Only the same browser-history entry may reopen a guest review.
         resumeReview: owner === null && !!entry && entry !== 'default' && entry === saved.reviewEntry,
       };
@@ -72,7 +73,7 @@ export function loadSetupRecovery(owner: string | null, entry?: string) {
 }
 
 export function saveSetupRecovery(
-  owner: string | null, config: StoryConfig, initialConfig: StoryConfig, reviewEntry?: string,
+  owner: string | null, config: StoryConfig, initialConfig: StoryConfig, reviewEntry?: string, editingPlanAt?: number,
 ) {
   const choices = setupChoices(config);
   if (JSON.stringify(choices) === JSON.stringify(setupChoices(initialConfig))) {
@@ -82,10 +83,13 @@ export function saveSetupRecovery(
   try {
     // Never silently approve a lossy restore. A name, custom character, photo
     // or other private input means we return to setup with presets only.
+    // Only the original, still parked guest plan can supply its book ID.
+    // Never write that ID or the old plan into setup storage.
+    const restored = { ...initialConfig, ...choices, storyId: editingPlanAt ? config.storyId : undefined };
     const complete = owner === null && reviewEntry && reviewEntry !== 'default' &&
-      JSON.stringify(config) === JSON.stringify({ ...initialConfig, ...choices });
+      JSON.stringify(config) === JSON.stringify(restored);
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
-      version: VERSION, owner, choices, reviewEntry: complete ? reviewEntry : undefined,
+      version: VERSION, owner, choices, editingPlanAt, reviewEntry: complete ? reviewEntry : undefined,
     }));
   } catch { /* storage unavailable */ }
 }

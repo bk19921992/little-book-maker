@@ -42,6 +42,7 @@ interface PreviewGenerateProps {
   resume?: GenerationCheckpoint | null;
   onResumeHandled?: () => void;
   // Guest mode: ask the host for the account wall (paid steps stay gated).
+  onRestoreGuestPlan?: () => void;
   onRequestAuth?: (mode: 'sign-in' | 'sign-up') => void;
 }
 
@@ -56,6 +57,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
   resume,
   onResumeHandled,
   onRequestAuth,
+  onRestoreGuestPlan,
 }) => {
   const [currentStep, setCurrentStep] = useState<GenerationStep>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +92,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
       if ('needsSceneRepair' in planResponse && planResponse.needsSceneRepair) {
         onConfigChange({ storyId, scenePlanDraft: { outline: planResponse.outline, styleBible: planResponse.styleBible, format: planResponse.format, issues: planResponse.issues || [] } });
         homeMilestone('issue');
-        setError('Scene plan saved for local repair. No writing or illustration started.');
+        setError('Check the scene details before we write or illustrate your book.');
         return;
       }
       const guestConfig = { ...config, storyId, scenePlanDraft: { outline: planResponse.outline, styleBible: planResponse.styleBible, format: planResponse.format, issues: [] } };
@@ -104,6 +106,21 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
       setIsGenerating(false);
       setCurrentStep('idle');
     }
+  };
+
+  const requestAccount = (mode: 'sign-in' | 'sign-up') => {
+    // A reloaded or edited draft can differ from the first preview. Hand
+    // the plan on screen to email confirmation, including any open issues.
+    if (!user && config.scenePlanDraft) saveGuestDraft(config);
+    onRequestAuth?.(mode);
+  };
+
+  const applyPlanRepair = (updates: Partial<StoryConfig>) => {
+    if (!user && updates.scenePlanDraft) {
+      saveGuestDraft({ ...config, ...updates });
+      setError(null);
+    }
+    onConfigChange(updates);
   };
 
   const generateStory = async (useSavedPlan = false) => {
@@ -407,11 +424,18 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
         <p role={user ? undefined : 'status'} className="text-lg text-muted-foreground">
           {isGenerating ? (user ? 'We’re working on your book.' : 'We’re planning your story.')
             : readingPlan ? 'Review your plan before continuing.'
+            : guestReview && onRestoreGuestPlan ? 'Your choices changed. Preview a new plan or go back to the previous one.'
             : guestReview ? 'See the plan before you sign in.' : 'Check your choices before continuing.'}
         </p>
       </div>
 
-      {(draft || config.outline) && <ScenePlanRepair config={config} onConfigChange={onConfigChange} onlyIfNeeded />}
+      {!user && (guestReview || readingPlan) && onRestoreGuestPlan && (
+        <button type="button" className="restore-guest-plan" onClick={() => {
+          setError(null);
+          onRestoreGuestPlan();
+        }}>Restore previous choices and plan</button>
+      )}
+      {(draft || config.outline) && <ScenePlanRepair config={config} onConfigChange={applyPlanRepair} onlyIfNeeded />}
       {draft && user && <Button disabled={isGenerating || sceneLedgerIssues(draft.outline.sceneLedger, config.lengthPages).length > 0}
         onClick={() => void generateStory(true)}>Write and illustrate this plan</Button>}
       {readingPlan && <PlanPages plan={draft.outline} />}
@@ -612,16 +636,16 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
               disabled={isGenerating || MAINTENANCE_CREDITS_PAUSED}
             >
               <Sparkles className="w-5 h-5 mr-2" />
-              See your story plan
+              {onRestoreGuestPlan ? 'Preview new plan' : 'See your story plan'}
             </Button>
           )}
 
           {readingPlan && !user && (
             <>
-              <Button variant="ghost" className="plan-sign-in" onClick={() => onRequestAuth?.('sign-in')}>
+              <Button variant="ghost" className="plan-sign-in" onClick={() => requestAccount('sign-in')}>
                 Sign in
               </Button>
-              <Button size="lg" onClick={() => onRequestAuth?.('sign-up')}
+              <Button size="lg" onClick={() => requestAccount('sign-up')}
                 aria-label="Create an account to continue">
                 Create an account
               </Button>

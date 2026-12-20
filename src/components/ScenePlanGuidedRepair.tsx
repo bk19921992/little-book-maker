@@ -83,14 +83,16 @@ export function ScenePlanGuidedRepair({ config, onConfigChange }: { config: Stor
     if (problems.length) return;
     const outline: StoryOutline = { ...plan, sceneLedger: ledger };
     onConfigChange(config.scenePlanDraft ? { scenePlanDraft: { ...config.scenePlanDraft, outline, issues: [] } } : { outline });
-    toast.success('Continuity plan saved. Your words and pictures are unchanged - new pictures can now be made.');
+    toast.success(config.scenePlanDraft ? 'Scene details updated.' : 'Continuity plan saved. Your words and pictures are unchanged - new pictures can now be made.');
   };
 
   const briefFor = (n: number) => plan.pages?.find(p => p.page === n)?.visualBrief || '';
 
   return (
     <div className="space-y-4" aria-label="Guided continuity repair">
-      <p>This older book has no continuity plan, so new pictures are paused. Tell us what each page already shows - places, clothes and who is there - and new pictures will follow it. We do not guess, change your words, or touch your existing pictures.</p>
+      {config.scenePlanDraft ? (
+        <p>Use the page descriptions to check the places, clothes and characters. Save the details below to update the plan.</p>
+      ) : <p>This older book has no continuity plan, so new pictures are paused. Tell us what each page already shows - places, clothes and who is there - and new pictures will follow it. We do not guess, change your words, or touch your existing pictures.</p>}
 
       <section className="space-y-2">
         <h3 className="font-medium">Places in this book</h3>

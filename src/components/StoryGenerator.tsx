@@ -40,6 +40,8 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   const {
     state,
     updateConfig,
+    updateSetupChoices,
+    restorePreviousPlan,
     setStep,
     canProceedToNext,
     resetState,
@@ -338,7 +340,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
           <SetupForm
             key={user?.id ?? 'guest'}
             config={config}
-            onConfigChange={updateConfig}
+            onConfigChange={savedBook ? updateConfig : updateSetupChoices}
             onNext={handleNext}
             canProceed={canProceedToNext()}
             userId={user?.id ?? null}
@@ -360,6 +362,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
             }}
             resume={resuming}
             onResumeHandled={() => setResuming(null)}
+            onRestoreGuestPlan={restorePreviousPlan}
             onRequestAuth={mode => { homeMilestone('join'); onRequestAuth?.(mode); }}
           />
         )}

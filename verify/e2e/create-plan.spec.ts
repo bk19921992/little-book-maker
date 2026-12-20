@@ -36,7 +36,7 @@ test('scene-plan repair stays blocked and auth makes no readiness claim', async 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => Object.assign(window, { __makeGuest: true, __mode: 'sceneless' }));
   await openGuestPlan(page);
-  const repair = page.getByText('Scene plan saved for local repair. No writing or illustration started.', { exact: true });
+  const repair = page.getByText('Check the scene details before we write or illustrate your book.', { exact: true });
   const guidedRepair = page.getByLabel('Guided continuity repair');
   await expect(repair).toBeVisible();
   await expect(guidedRepair).toBeVisible();
