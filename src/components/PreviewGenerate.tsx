@@ -1,4 +1,5 @@
 import { homeMilestone } from '../lib/homeExperiment';
+import { guestPlanError } from '../lib/guestPlanError';
 import { PlanPages } from './PlanPages';
 import { StoryChoices, type SetupChapter } from './StoryChoices';
 import './create.css';
@@ -101,7 +102,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
       homeMilestone('plan');
     } catch (err) {
       homeMilestone('issue');
-      setError(err instanceof Error ? err.message : 'Failed to plan the story');
+      setError(guestPlanError(err, config));
     } finally {
       setIsGenerating(false);
       setCurrentStep('idle');
@@ -407,13 +408,15 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
     !draft && !config.outline && !config.pages?.length;
   const guestReview = !user && reviewing;
   const readingPlan = !!draft && currentStep === 'idle' && !isGenerating;
+  const guestWarning = !user && (guestReview || readingPlan) && error;
+  const failedPreview = guestReview && !!error;
   const planHeading = React.useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (readingPlan && !user && !document.querySelector('dialog[open]')) {
+    if ((readingPlan || failedPreview) && !user && !document.querySelector('dialog[open]')) {
       planHeading.current?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     }
-  }, [readingPlan, user]);
+  }, [readingPlan, failedPreview, user]);
 
   return (
     <div data-review={guestReview ? 'choices' : readingPlan && !user ? 'plan' : undefined}
@@ -421,12 +424,16 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
       <div className="make-stage-head">
         <p className="make-kicker">02 · Create</p>
         <h1 ref={planHeading} tabIndex={-1}>{readingPlan ? 'Your story plan' : 'Bring your story to life'}</h1>
-        <p role={user ? undefined : 'status'} className="text-lg text-muted-foreground">
-          {isGenerating ? (user ? 'We’re working on your book.' : 'We’re planning your story.')
-            : readingPlan ? 'Review your plan before continuing.'
-            : guestReview && onRestoreGuestPlan ? 'Your choices changed. Preview a new plan or go back to the previous one.'
-            : guestReview ? 'See the plan before you sign in.' : 'Check your choices before continuing.'}
-        </p>
+        {guestWarning ? (
+          <p className="plan-warning" role="alert">{guestWarning}</p>
+        ) : (
+          <p role={user ? undefined : 'status'} className="text-lg text-muted-foreground">
+            {isGenerating ? (user ? 'We’re working on your book.' : 'We’re planning your story.')
+              : readingPlan ? 'Review your plan before continuing.'
+              : guestReview && onRestoreGuestPlan ? 'Your choices changed. Preview a new plan or go back to the previous one.'
+              : guestReview ? 'See the plan before you sign in.' : 'Check your choices before continuing.'}
+          </p>
+        )}
       </div>
 
       {!user && (guestReview || readingPlan) && onRestoreGuestPlan && (
@@ -521,7 +528,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
       <StoryChoices config={config} onEdit={reviewing ? onEditChapter : undefined} />
 
       {/* Error Display */}
-      {error && (
+      {error && !guestWarning && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>

@@ -26,7 +26,7 @@ async function changePalette(page: Page) {
   await expect(action(page, 'Create an account to continue')).toHaveCount(0);
   await expect(action(page, 'Preview new plan')).toBeInViewport({ ratio: 1 });
   await expect(action(page, 'Restore previous choices and plan')).toBeInViewport({ ratio: 1 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()?.width);
   expect(await attempts(page)).toHaveLength(1);
 }
 
@@ -60,18 +60,31 @@ test('new choices require a click, reuse the book identity and never start charg
   expect(await attempts(page)).toHaveLength(0);
 });
 
-test('a failed guest replan keeps the previous plan available without an automatic retry', async ({ page }) => {
-  await changePalette(page);
-  await page.evaluate(() => Reflect.set(window, '__mode', 'guest-plan-error'));
-  await action(page, 'Preview new plan').click();
-  await expect(page.getByText('Could not preview the new plan.')).toBeVisible();
-  await action(page, 'Restore previous choices and plan').click();
-  await expect(page.getByText('Could not preview the new plan.')).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Your choices' })).toContainText('Calm pastels');
-  await expect(page.getByRole('region', { name: 'Page by page' })).toBeVisible();
-  expect(await attempts(page)).toHaveLength(2);
-  expect(await page.evaluate(() => Reflect.get(window, '__calls') ?? [])).toEqual([]);
-});
+for (const [width, height] of [[320, 568], [375, 667], [650, 800], [1280, 900]]) {
+  test(`a failed preview keeps the error, retry and restore visible at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await changePalette(page);
+    await page.evaluate(() => Reflect.set(window, '__mode', 'guest-plan-error'));
+    const retry = action(page, 'Preview new plan');
+    await retry.click();
+    const warning = page.getByRole('alert').filter({ hasText: 'We couldn’t show your plan.' });
+    await expect(warning).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('heading', { name: 'Bring your story to life' })).toBeFocused();
+    await expect(retry).toBeInViewport({ ratio: 1 });
+    await expect(action(page, 'Restore previous choices and plan')).toBeInViewport({ ratio: 1 });
+    expect(await retry.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 5));
+    })).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await action(page, 'Restore previous choices and plan').click();
+    await expect(warning).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Your choices' })).toContainText('Calm pastels');
+    await expect(page.getByRole('region', { name: 'Page by page' })).toBeVisible();
+    expect(await attempts(page)).toHaveLength(2);
+    expect(await page.evaluate(() => Reflect.get(window, '__calls') ?? [])).toEqual([]);
+  });
+}
 
 test('reload keeps new presets apart from the original plan, without copying its private data', async ({ page }) => {
   await changePalette(page);
