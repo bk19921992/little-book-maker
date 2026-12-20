@@ -1,4 +1,5 @@
 import { homeMilestone } from '../lib/homeExperiment';
+import { PlanPages } from './PlanPages';
 import { StoryChoices, type SetupChapter } from './StoryChoices';
 import './create.css';
 import {ScenePlanRepair} from './ScenePlanRepair';
@@ -19,12 +20,16 @@ import { imageConfig } from '../lib/imageRequest';
 import { writeResultUpdates } from '../lib/backMatter';
 import { applyJobItems, finishedBookConfig, illustrationTracker, runImageJob } from '../lib/imageJob';
 import { CheckoutSheet } from './CheckoutSheet';
-import { CHAPTER_BOOKS_PAID_ENABLED, CHAPTER_BOOK_PAID_NOTICE, MAINTENANCE_CREDITS_PAUSED, MAINTENANCE_NOTICE } from '../lib/pricing';
+import { PRICES, CHAPTER_BOOKS_PAID_ENABLED, CHAPTER_BOOK_PAID_NOTICE, MAINTENANCE_CREDITS_PAUSED, MAINTENANCE_NOTICE } from '../lib/pricing';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { clearCheckpoint, saveCheckpoint, type GenerationCheckpoint } from '../lib/generationCheckpoint';
 import { saveBook } from '../lib/savedBooks';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/context/AuthContext';
+
+const pictureBookPrice = new Intl.NumberFormat('en-GB', {
+  style: 'currency', currency: 'GBP',
+}).format(PRICES.exportSingle / 100);
 
 interface PreviewGenerateProps {
   config: StoryConfig;
@@ -37,7 +42,7 @@ interface PreviewGenerateProps {
   resume?: GenerationCheckpoint | null;
   onResumeHandled?: () => void;
   // Guest mode: ask the host for the account wall (paid steps stay gated).
-  onRequestAuth?: () => void;
+  onRequestAuth?: (mode: 'sign-in' | 'sign-up') => void;
 }
 
 type GenerationStep = 'idle' | 'planning' | 'writing' | 'images' | 'complete';
@@ -380,41 +385,44 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
 
   const canProceed = currentStep === 'complete' && config.pages && config.pages.length > 0;
 
+  const draft = config.scenePlanDraft;
+  const reviewing = currentStep === 'idle' && !isGenerating && !pendingJob &&
+    !draft && !config.outline && !config.pages?.length;
+  const guestReview = !user && reviewing;
+  const readingPlan = !!draft && currentStep === 'idle' && !isGenerating;
+  const planHeading = React.useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (readingPlan && !user && !document.querySelector('dialog[open]')) {
+      planHeading.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }, [readingPlan, user]);
+
   return (
-    <div className="make-preview max-w-4xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
+    <div data-review={guestReview ? 'choices' : readingPlan && !user ? 'plan' : undefined}
+      className="make-preview max-w-4xl mx-auto px-4 py-4 sm:p-6 space-y-8 animate-fade-in">
       <div className="make-stage-head">
         <p className="make-kicker">02 · Create</p>
-        <h1>
-          Bring your story to life
-        </h1>
+        <h1 ref={planHeading} tabIndex={-1}>{readingPlan ? 'Your story plan' : 'Bring your story to life'}</h1>
         <p role={user ? undefined : 'status'} className="text-lg text-muted-foreground">
-          {isGenerating ? (user ? 'We’re working on your book.' : 'We’re planning your story.') : config.scenePlanDraft ? 'Review your plan before continuing.' : 'Check your choices before continuing.'}
+          {isGenerating ? (user ? 'We’re working on your book.' : 'We’re planning your story.')
+            : readingPlan ? 'Review your plan before continuing.'
+            : guestReview ? 'See the plan before you sign in.' : 'Check your choices before continuing.'}
         </p>
       </div>
 
-      {(config.scenePlanDraft || config.outline) && <ScenePlanRepair config={config} onConfigChange={onConfigChange} />}
-      {config.scenePlanDraft && user && <Button disabled={isGenerating || sceneLedgerIssues(config.scenePlanDraft.outline.sceneLedger,config.lengthPages).length>0} onClick={()=>void generateStory(true)}>Write and illustrate this plan</Button>}
-      {config.scenePlanDraft && !user && (
-        <Card className="story-card">
-          <CardHeader><CardTitle>Your story plan</CardTitle></CardHeader>
-          <CardContent>
-            {config.scenePlanDraft.outline.chapters && config.scenePlanDraft.outline.chapters.length > 0 && (
-              <ol className="space-y-1 mb-4">
-                {config.scenePlanDraft.outline.chapters.map((ch) => (
-                  <li key={ch.number}><strong>Chapter {ch.number}:</strong> {ch.title}</li>
-                ))}
-              </ol>
-            )}
-            <ol className="space-y-2">
-              {config.scenePlanDraft.outline.pages.map((p) => (
-                <li key={p.page} className="text-sm"><strong>Page {p.page}:</strong> {p.visualBrief}</li>
-              ))}
-            </ol>
-          </CardContent>
-        </Card>
+      {(draft || config.outline) && <ScenePlanRepair config={config} onConfigChange={onConfigChange} onlyIfNeeded />}
+      {draft && user && <Button disabled={isGenerating || sceneLedgerIssues(draft.outline.sceneLedger, config.lengthPages).length > 0}
+        onClick={() => void generateStory(true)}>Write and illustrate this plan</Button>}
+      {readingPlan && <PlanPages plan={draft.outline} />}
+      {!user && currentStep === 'planning' && (
+        <div className="make-plan-wait">
+          <Loader2 className="animate-spin" aria-hidden="true" />
+          <p>Choosing what happens on each page. You’ll see the plan first.</p>
+        </div>
       )}
       {/* Generation Progress */}
-      {currentStep !== 'idle' && (
+      {user && currentStep !== 'idle' && (
         <Card className="story-card border-primary/20">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -486,10 +494,7 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
         </Card>
       )}
 
-      <StoryChoices config={config} onEdit={
-        currentStep === 'idle' && !isGenerating && !pendingJob && !config.scenePlanDraft &&
-        !config.outline && !config.pages?.length ? onEditChapter : undefined
-      } />
+      <StoryChoices config={config} onEdit={reviewing ? onEditChapter : undefined} />
 
       {/* Error Display */}
       {error && (
@@ -563,10 +568,15 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
         </DialogContent>
       </Dialog>
 
+      {guestReview && config.bookType !== 'chaptered' && (
+        <p className="make-plan-price"><strong>First book free.</strong> Then {pictureBookPrice} per book, PDF included.</p>
+      )}
+
       {/* Action Buttons */}
       <div data-dock={!isGenerating && !(config.scenePlanDraft && user)} className="make-preview-actions flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-        <Button variant="outline" onClick={onBack} className="w-full sm:w-auto">
-          Back to setup
+        <Button variant="outline" onClick={onBack} aria-label="Back to setup"
+          disabled={!user && isGenerating} className="w-full sm:w-auto">
+          Back<span className={!user ? 'setup-destination' : undefined}> to setup</span>
         </Button>
         
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -606,17 +616,18 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
             </Button>
           )}
 
-          {currentStep === 'idle' && config.scenePlanDraft && !user && (
-            <Button
-              onClick={onRequestAuth}
-              size="lg"
-              className="px-8 py-3 text-lg font-medium animate-gentle-bounce"
-            >
-              <Sparkles className="w-5 h-5 mr-2" />
-              Create an account to continue
-            </Button>
+          {readingPlan && !user && (
+            <>
+              <Button variant="ghost" className="plan-sign-in" onClick={() => onRequestAuth?.('sign-in')}>
+                Sign in
+              </Button>
+              <Button size="lg" onClick={() => onRequestAuth?.('sign-up')}
+                aria-label="Create an account to continue">
+                Create an account
+              </Button>
+            </>
           )}
-          
+
           {incompleteMissing && !isGenerating && (
             <Button
               onClick={onNext}

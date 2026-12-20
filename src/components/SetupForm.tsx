@@ -32,6 +32,7 @@ interface SetupFormProps {
   canProceed: boolean;
   userId?: string | null;
   initialChapter?: SetupChapter;
+  editingChoice?: boolean;
 }
 
 export const SetupForm: React.FC<SetupFormProps> = ({
@@ -41,6 +42,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
   canProceed,
   userId,
   initialChapter = 0,
+  editingChoice = false,
 }) => {
   const missingChoices = validateStoryConfig(config);
   const choiceTargets: Record<string, { id: string; label: string }> = {
@@ -60,6 +62,11 @@ export const SetupForm: React.FC<SetupFormProps> = ({
   const chapterErrors = missingChoices.filter(({ field }) => chapter === 0
     ? field === 'storyType' || field === 'setting'
     : chapter === 1 && field === 'characters' && !newCharacter.trim());
+
+  // A targeted edit starts from a complete review. Validate any pending
+  // character just as Continue does before flushing it back to the form.
+  const canReturn = canProceed || (chapter === 1 && !!newCharacter.trim() &&
+    missingChoices.every(issue => issue.field === 'characters'));
 
   const moveChapter = (next: number) => {
     if (next > chapter && chapterErrors.length) {
@@ -168,17 +175,17 @@ export const SetupForm: React.FC<SetupFormProps> = ({
   return (
     <section id="make-setup" aria-labelledby="make-setup-title" className="make-setup" onFocus={revealFocusedControl}>
       <header className="make-setup-heading">
-        <p className="make-kicker">Set up your book · {chapter + 1} of {SETUP_CHAPTERS.length}</p>
+        <p className="make-kicker">{editingChoice ? 'Edit your choices' : `Set up your book · ${chapter + 1} of ${SETUP_CHAPTERS.length}`}</p>
         <h2 ref={heading} tabIndex={-1} id="make-setup-title">{SETUP_CHAPTERS[chapter].title}</h2>
         <p>{SETUP_CHAPTERS[chapter].hint}</p>
-        <ol className="make-setup-progress" aria-label="Setup progress">
+        {!editingChoice && <ol className="make-setup-progress" aria-label="Setup progress">
           {SETUP_CHAPTERS.map(({ label }, index) => (
             <li key={label} aria-current={index === chapter ? 'step' : undefined} data-done={index < chapter || undefined}>
               {index < chapter ? <Check aria-hidden="true" /> : <span aria-hidden="true">0{index + 1}</span>}
               {label}{index < chapter && <span className="sr-only">, completed</span>}
             </li>
           ))}
-        </ol>
+        </ol>}
       </header>
       {showChapterErrors && chapterErrors.length > 0 && (
         <p ref={chapterError} tabIndex={-1} role="alert" className="make-setup-error">{chapterErrors.map(({ message }) => message).join('. ')}.</p>
@@ -710,10 +717,15 @@ export const SetupForm: React.FC<SetupFormProps> = ({
       )}
       </div>
       <div ref={actions} className="make-setup-actions">
-        {chapter > 0 && <Button type="button" variant="outline" onClick={() => moveChapter(chapter - 1)}>
+        {!editingChoice && chapter > 0 && <Button type="button" variant="outline" onClick={() => moveChapter(chapter - 1)}>
           <ArrowLeft aria-hidden="true" /> Back
         </Button>}
-        {chapter < 2 ? (
+        {editingChoice ? (
+          <Button type="button" size="lg" className="ml-auto" onClick={handleCreate}
+            disabled={!canReturn || MAINTENANCE_CREDITS_PAUSED}>
+            Return to review <ArrowRight aria-hidden="true" />
+          </Button>
+        ) : chapter < 2 ? (
           <Button type="button" onClick={() => moveChapter(chapter + 1)} size="lg" className="ml-auto">
             Continue <ArrowRight aria-hidden="true" />
           </Button>

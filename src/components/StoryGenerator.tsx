@@ -26,7 +26,7 @@ import { PRINT_ORDERS_ENABLED } from '../lib/pricing';
 interface StoryGeneratorProps {
   // Guest mode: called when a visitor without an account reaches the paid
   // steps, so the host can show the sign-in/sign-up wall.
-  onRequestAuth?: () => void;
+  onRequestAuth?: (mode: 'sign-in' | 'sign-up') => void;
 }
 
 export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth }) => {
@@ -101,10 +101,15 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
 
   // My books: reopen a saved book in the editor, replacing whatever is open.
   const [setupChapter, setSetupChapter] = useState<SetupChapter | null>(null);
+  const [editingChoice, setEditingChoice] = useState(false);
   const [myBooksOpen, setMyBooksOpen] = useState(false);
   const shelfTrigger = useRef<HTMLButtonElement>(null);
   const [editorBusy, setEditorBusy] = useState(false);
   const masthead = useRef<HTMLElement>(null);
+  useEffect(() => {
+    setEditingChoice(false);
+  }, [user?.id]);
+
   useEffect(() => {
     const header = masthead.current;
     if (!header) return;
@@ -130,6 +135,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   };
   const openSavedBook = (book: StoryConfig) => {
     setSetupChapter(null);
+    setEditingChoice(false);
     updateConfig({ ...book, exports: undefined, coverImageUrl: book.coverImageUrl, coverImageReview: book.coverImageReview, coverStyle: book.coverStyle, continuityReview: book.continuityReview, illustrationRepair: book.illustrationRepair });
     setStep(book.scenePlanDraft ? 'preview' : 'edit');
   };
@@ -177,6 +183,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   const handleNext = () => {
     switch (currentStep) {
       case 'setup':
+        setEditingChoice(false);
         setSetupChapter(null);
         setStep('preview');
         break;
@@ -336,6 +343,7 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
             canProceed={canProceedToNext()}
             userId={user?.id ?? null}
             initialChapter={setupChapter ?? 0}
+            editingChoice={editingChoice}
           />
         )}
         
@@ -346,12 +354,13 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
             onNext={handleNext}
             onBack={handleBack}
             onEditChapter={chapter => {
+              setEditingChoice(true);
               setSetupChapter(chapter);
               setStep('setup');
             }}
             resume={resuming}
             onResumeHandled={() => setResuming(null)}
-            onRequestAuth={() => { homeMilestone('join'); onRequestAuth?.(); }}
+            onRequestAuth={mode => { homeMilestone('join'); onRequestAuth?.(mode); }}
           />
         )}
         

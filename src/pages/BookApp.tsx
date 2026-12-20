@@ -15,7 +15,13 @@ function BookAppInner() {
   const modeParam = searchParams.get('mode');
   const showAuth = !loading && !user && (authRequested || modeParam === 'sign-up' || modeParam === 'sign-in');
   const authDialog = useRef<HTMLDialogElement>(null);
-  const closeAuth = () => { setAuthRequested(false); setSearchParams({}); };
+  const closeAuth = () => {
+    // Close the native dialog before unmounting so focus returns to the
+    // button that opened it, whether the parent clicks Back or uses Escape.
+    authDialog.current?.close();
+    setAuthRequested(false);
+    setSearchParams({}, { replace: true });
+  };
   useEffect(() => {
     const dialog = authDialog.current;
     if (!showAuth || !dialog) return;
@@ -25,12 +31,12 @@ function BookAppInner() {
   }, [showAuth]);
   return (
     <>
-      {!loading && <StoryGenerator onRequestAuth={() => { setSearchParams({ mode: 'sign-up' }); setAuthRequested(true); }} />}
+      {!loading && <StoryGenerator onRequestAuth={mode => { setSearchParams({ mode }); setAuthRequested(true); }} />}
       {showAuth && (
         <dialog ref={authDialog} onCancel={closeAuth} className="sprout-auth-overlay" aria-labelledby="make-account-title">
           <div className="sprout-auth-overlay-bar">
             <button type="button" className="sprout-auth-overlay-back" onClick={closeAuth}>
-              &larr; Keep building without an account
+              <span aria-hidden="true">&larr;</span> {authRequested ? 'Back to my plan' : 'Keep building without an account'}
             </button>
           </div>
           <AuthGate fromPlan={authRequested}>{null}</AuthGate>
