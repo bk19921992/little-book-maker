@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { assignHome, chooseHome, counterRequest, editions, milestones } from './homeExperiment.ts';
+import { assignHome, chooseHome, continuingVisit, counterRequest, editions, milestones } from './homeExperiment.ts';
 
 function tab(raw: string | null = null) {
   return { getItem: () => raw, setItem: (_key: string, value: string) => { raw = value; } };
@@ -40,4 +40,24 @@ test('daily counters are private, bounded and additive only', () => {
   assert.match(sql,/hits = d.hits \+ 1/);
   assert.match(sql,/public.count_home_v1[\s\S]*?security invoker/);
   assert.doesNotMatch(sql,/grant (select|insert|update|delete)|auth\.uid|user_id|story_id/i);
+});
+
+test('only a recently measured review in the same tab can continue after reload', () => {
+  const items = new Map<string,string>();
+  const storage = { getItem: (k: string) => items.get(k) ?? null };
+  const current = { arm: 'B', since: 10, seen: ['shown', 'start', 'review', 'plan'] };
+  assert.equal(continuingVisit(storage, 20), null);
+  assert.equal(items.size, 0);
+  items.set('make.home.v1', JSON.stringify(current));
+  assert.equal(continuingVisit(storage, 20), null);
+  items.set('make.home.review.v1', '10');
+  assert.deepEqual(continuingVisit(storage, 20), current);
+  assert.equal(continuingVisit(storage, 9), null);
+  assert.equal(continuingVisit(storage, 86_400_010), null);
+  for (const seen of [['shown', 'start'], ['review'], ['shown', 'review']]) {
+    items.set('make.home.v1', JSON.stringify({ ...current, seen }));
+    assert.equal(continuingVisit(storage, 20), null);
+  }
+  items.set('make.home.v1', JSON.stringify({ ...current, since: 11 }));
+  assert.equal(continuingVisit(storage, 20), null);
 });

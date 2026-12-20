@@ -4,7 +4,7 @@ import { ArrowDown, BookOpen, LogOut } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Beginnings } from './Beginnings';
 import { manualChoices, starterConfig } from '../lib/homeChoices';
-import { homeMilestone } from '../lib/homeExperiment';
+import { homeMilestone, resumeHome } from '../lib/homeExperiment';
 import { useAppState } from '../state';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -37,21 +37,35 @@ export const StoryGenerator: React.FC<StoryGeneratorProps> = ({ onRequestAuth })
   // or reloaded (see lib/generationCheckpoint.ts).
   const [savedBook, setSavedBook] = useState<GenerationCheckpoint | null>(() => loadCheckpoint());
   const [starter] = useState(() => savedBook ? null : starterConfig(location.state?.quickPicks));
-  useEffect(() => {
-    // Consume preset handoff once. A refresh must not undo subsequent edits.
-    if (location.state?.quickPicks || location.state?.manualPicks) {
-      navigate(location.pathname + location.search + location.hash, { replace: true, state: null });
-    }
-  }, [location, navigate]);
   const {
     state,
     updateConfig,
     setStep,
     canProceedToNext,
     resetState,
-  } = useAppState(user?.id ?? null, starter, savedBook ? undefined : manualChoices(location.state?.manualPicks));
+  } = useAppState(
+    user?.id ?? null, starter,
+    !savedBook && location.state?.manualPicks ? manualChoices(location.state.manualPicks) : undefined,
+    !savedBook && !user ? location.key : undefined,
+  );
 
   const { currentStep, config } = state;
+
+  useEffect(() => {
+    // Consume the shortcut once. Direct visits start with a shared 'default'
+    // key, so give their review a distinct history entry without adding a
+    // Back step. No story data or choices go into the URL.
+    const firstReview = !user && !savedBook && location.key === 'default' &&
+      currentStep === 'preview' && !config.scenePlanDraft && !config.storyId;
+    if (firstReview || location.state?.quickPicks || location.state?.manualPicks) {
+      navigate(location.pathname + location.search + location.hash, { replace: true, state: null });
+    }
+  }, [location, navigate, currentStep, config.scenePlanDraft, config.storyId, user, savedBook]);
+
+  const [restoredReview] = useState(() => !starter && !savedBook && currentStep === 'preview');
+  useEffect(() => {
+    if (restoredReview) resumeHome();
+  }, [restoredReview]);
 
   const [opening, setOpening] = useState(() => {
     const params = new URLSearchParams(location.search);

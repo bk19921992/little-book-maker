@@ -61,7 +61,7 @@ const createSetupState = (choices?: Partial<StoryConfig>): AppState => ({
   errors: [],
 });
 
-export const useAppState = (owner: string | null, starter?: Partial<StoryConfig> | null, manual?: Partial<StoryConfig>) => {
+export const useAppState = (owner: string | null, starter?: Partial<StoryConfig> | null, manual?: Partial<StoryConfig>, reviewEntry?: string) => {
   const [previousOwner, setPreviousOwner] = useState(owner);
   const [state, setState] = useState<AppState>(() => {
     const draft = loadGuestDraft();
@@ -74,7 +74,12 @@ export const useAppState = (owner: string | null, starter?: Partial<StoryConfig>
       const quick = createSetupState(starter);
       if (validateStoryConfig(quick.config).length === 0) return { ...quick, currentStep: 'preview' };
     }
-    return createSetupState({ ...loadSetupRecovery(owner), ...manual });
+    const recovery = loadSetupRecovery(owner, reviewEntry);
+    const restored = createSetupState({ ...recovery?.choices, ...manual });
+    if (recovery?.resumeReview && !manual && !validateStoryConfig(restored.config).length) {
+      return { ...restored, currentStep: 'preview' };
+    }
+    return restored;
   });
 
   if (previousOwner !== owner) {
@@ -89,11 +94,11 @@ export const useAppState = (owner: string | null, starter?: Partial<StoryConfig>
   useLayoutEffect(() => {
     if ((currentStep === 'setup' || currentStep === 'preview') &&
         !config.scenePlanDraft && !config.outline && !config.pages?.length) {
-      saveSetupRecovery(owner, config, createInitialConfig());
+      saveSetupRecovery(owner, config, createInitialConfig(), currentStep === 'preview' ? reviewEntry : undefined);
     } else {
       clearSetupRecovery();
     }
-  }, [owner, config, currentStep]);
+  }, [owner, config, currentStep, reviewEntry]);
 
   const updateConfig = useCallback((updates: Partial<StoryConfig>) => {
     setState(prev => ({
