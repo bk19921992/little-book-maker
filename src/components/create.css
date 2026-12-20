@@ -274,3 +274,14 @@
   .make-preview[data-review=plan] .make-preview-actions button { padding-inline: .65rem; font-size: .92rem; }
   .make-preview[data-review=plan] .make-preview-actions .plan-sign-in { padding-inline: .3rem; }
 }
+
+.make-preview[data-review] .restore-guest-plan {
+  display: block;
+  margin-top: 0;
+  text-align: left;
+  font-size: .95rem;
+  font-weight: 700;
+  color: var(--studio-rust);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
