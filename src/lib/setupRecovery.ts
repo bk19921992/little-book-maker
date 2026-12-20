@@ -54,26 +54,38 @@ export function clearSetupRecovery() {
   try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* storage unavailable */ }
 }
 
-export function loadSetupRecovery(owner: string | null): Partial<StoryConfig> | null {
+export function loadSetupRecovery(owner: string | null, entry?: string) {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const saved = record(JSON.parse(raw));
     if (saved.version === VERSION && saved.owner === owner && saved.choices) {
-      return setupChoices(saved.choices);
+      return {
+        choices: setupChoices(saved.choices),
+        // Only the same browser-history entry may reopen a guest review.
+        resumeReview: owner === null && !!entry && entry !== 'default' && entry === saved.reviewEntry,
+      };
     }
   } catch { /* malformed data or storage unavailable */ }
   clearSetupRecovery();
   return null;
 }
 
-export function saveSetupRecovery(owner: string | null, config: StoryConfig, initialConfig: StoryConfig) {
+export function saveSetupRecovery(
+  owner: string | null, config: StoryConfig, initialConfig: StoryConfig, reviewEntry?: string,
+) {
   const choices = setupChoices(config);
   if (JSON.stringify(choices) === JSON.stringify(setupChoices(initialConfig))) {
     clearSetupRecovery();
     return;
   }
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, owner, choices }));
+    // Never silently approve a lossy restore. A name, custom character, photo
+    // or other private input means we return to setup with presets only.
+    const complete = owner === null && reviewEntry && reviewEntry !== 'default' &&
+      JSON.stringify(config) === JSON.stringify({ ...initialConfig, ...choices });
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+      version: VERSION, owner, choices, reviewEntry: complete ? reviewEntry : undefined,
+    }));
   } catch { /* storage unavailable */ }
 }

@@ -27,6 +27,8 @@ group by day, edition order by day, edition;
 
 Null sums are zero. Check that each edition receives traffic and that totals are plausible before comparing them. A shown event represents a measured tab assignment. Start means a setup action. Review means Create opened with choices. Plan means a usable plan returned. Issue means guest planning failed or a plan needed repair. Join is a request for the account prompt. Editor and PDF are milestones, not proof of a completed download or sale. No names, answers, story IDs, payment details or user IDs belong in the counters.
 
+A guest who reloads the same review can resume counting only if this tab already recorded shown, start and review in its current assignment. Opening a forced homepage clears the continuation marker. A direct setup or sign-in link is outside the test. Never fill in missing stages from unrelated app visits.
+
 Counters are best effort and deduplicated per tab. Privacy preferences, blocked requests, loss of the currently running page during email confirmation, cross-day events, returning customers and multiple tabs all limit precision. Public increments can be spoofed. Never use counters for access, billing or proof of purchases. Investigate surprising changes against independent traffic and backend totals before acting.
 
 ## Decisions

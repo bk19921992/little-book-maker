@@ -64,18 +64,34 @@ test('setup recovery survives repeated reloads for its owner and clears invalid 
   const initial = setupChoices({}) as StoryConfig;
   const config = { ...initial, storyType: 'Fantasy' };
   saveSetupRecovery('account-a', config, initial);
-  assert.equal(loadSetupRecovery('account-a')?.storyType, 'Fantasy');
-  assert.equal(loadSetupRecovery('account-a')?.storyType, 'Fantasy');
+  assert.equal(loadSetupRecovery('account-a')?.choices.storyType, 'Fantasy');
+  assert.equal(loadSetupRecovery('account-a')?.choices.storyType, 'Fantasy');
   assert.equal(loadSetupRecovery('account-b'), null);
   assert.equal(loadSetupRecovery('account-a'), null);
   saveSetupRecovery(null, config, initial);
-  assert.equal(loadSetupRecovery(null)?.storyType, 'Fantasy');
+  assert.equal(loadSetupRecovery(null)?.choices.storyType, 'Fantasy');
   clearSetupRecovery();
   assert.equal(loadSetupRecovery(null), null);
 
   saveSetupRecovery(null, config, initial);
   saveSetupRecovery(null, initial, initial);
   assert.equal(loadSetupRecovery(null), null);
+
+  saveSetupRecovery(null, config, initial, 'review');
+  assert.equal(loadSetupRecovery(null, 'review')?.resumeReview, true);
+  assert.equal(loadSetupRecovery(null, 'different')?.resumeReview, false);
+  assert.equal(loadSetupRecovery(null, 'default')?.resumeReview, false);
+  for (const extra of [
+    { children: ['private'] }, { personal: { dedication: 'private' } },
+    { characters: ['Clever rabbit', 'private'] }, { imageStyle: { other: 'private' } },
+    { storyId: 'private' }, { characterPhotos: { item: { id: 'private', storagePath: 'private' } } },
+  ]) {
+    saveSetupRecovery(null, { ...config, ...extra }, initial, 'review');
+    assert.equal(loadSetupRecovery(null, 'review')?.resumeReview, false);
+    assert.doesNotMatch(storage.get('sprout-make-setup')!, /private/);
+  }
+  saveSetupRecovery('account-a', config, initial, 'review');
+  assert.equal(loadSetupRecovery('account-a', 'review')?.resumeReview, false);
 
   for (const raw of ['{', '{"version":0,"owner":null,"choices":{"storyType":"Fantasy"}}']) {
     sessionStorage.setItem('sprout-make-setup', raw);

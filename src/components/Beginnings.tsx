@@ -56,25 +56,37 @@ function Sample({ index }: { index: 0 | 1 }) {
   </>;
 }
 
-function initialPicks(arm: string): Picks {
+const defaultPicks = (arm: string): Picks => arm === 'C'
+  ? ['Friendship', 'Curious cat', 'Calm pastels']
+  : ['', '', ''];
+
+// Shelf and bedtime shortcuts can skip the genre screen entirely. Restore
+// the actual route, including a return to a previous step with Back.
+const routes: Step[][] = [[0], [0, 1], [0, 1, 2], [1], [1, 2]];
+function readQuickDraft(arm: string): { path: Step[]; values: Picks } | null {
   try {
     const draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
-    if (draft?.arm === arm && Date.now() - draft.savedAt < 86_400_000) {
-      const saved = readPicks(draft.values);
-      if (arm !== 'C' || saved.every(Boolean)) return saved;
-    }
-  } catch { /* optional tab storage */ }
-  return arm === 'C' ? ['Friendship', 'Curious cat', 'Calm pastels'] : ['', '', ''];
+    if (draft?.arm !== arm || !Number.isFinite(draft.savedAt) ||
+      Date.now() < draft.savedAt || Date.now() - draft.savedAt >= 86_400_000) return null;
+    const values = readPicks(draft.values);
+    if (arm === 'C') return values.every(Boolean) ? { path: [], values } : null;
+    // Old drafts recorded just the selections.
+    const savedPath = draft.path === undefined ? (values[1] ? [1, 2] : [1]) : draft.path;
+    const path = routes.find(route => Array.isArray(savedPath) && route.length === savedPath.length &&
+      route.every((step, index) => step === savedPath[index]));
+    if (!path) return null;
+    const step = path[path.length - 1];
+    if (values.slice(0, step).some(value => !value) || values.slice(step + 1).some(Boolean)) return null;
+    return { path, values };
+  } catch { return null; }
 }
 
 export function Beginnings({ onReview, onFullSetup }: Props) {
   const [selection] = useState(() => chooseHome(window.location.search));
   const { arm } = selection;
-  const [picks, setPicks] = useState(() => initialPicks(arm));
-  const [path, setPath] = useState<Step[]>(() => {
-    if (arm === 'C' || !picks[0]) return [];
-    return picks[1] ? [1, 2] : [1];
-  });
+  const [restored] = useState(() => readQuickDraft(arm));
+  const [picks, setPicks] = useState(() => restored?.values ?? defaultPicks(arm));
+  const [path, setPath] = useState<Step[]>(() => restored?.path ?? []);
   const [panel, setPanel] = useState<Panel | null>(null);
   const modal = useRef<HTMLDialogElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -96,23 +108,30 @@ export function Beginnings({ onReview, onFullSetup }: Props) {
     modal.current?.close();
     setPanel(null);
   }
-  function advance(next: Step) {
+  function advance(next: Step, values: Picks = picks) {
+    const route = [...path, next];
     close();
     homeMilestone('start');
     focusNext.current = true;
-    setPath([...path, next]);
+    keepPicks(values, route);
+    setPath(route);
   }
-  function keepPicks(values: Picks) {
-    try { sessionStorage.setItem(draftKey, JSON.stringify({ arm, values, savedAt: Date.now() })); } catch { /* optional */ }
+  function keepPicks(values: Picks, draftPath: Step[]) {
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ arm, path: draftPath, values, savedAt: Date.now() })); } catch { /* optional */ }
   }
   function clearPicks() {
     try { sessionStorage.removeItem(draftKey); } catch { /* optional */ }
   }
   function back() {
-    if (path.length === 1) clearPicks();
-    else keepPicks(path[path.length - 2] === 1 ? [picks[0], '', ''] : ['', '', '']);
+    const previous = path.slice(0, -1);
+    const values: Picks = previous.length
+      ? [picks[0], previous[previous.length - 1] === 1 ? picks[1] : '', '']
+      : defaultPicks(arm);
+    if (previous.length) keepPicks(values, previous);
+    else clearPicks();
+    setPicks(values);
     focusNext.current = true;
-    setPath(path.slice(0, -1));
+    setPath(previous);
   }
   function review(values: Picks) {
     homeMilestone('start');
@@ -123,11 +142,13 @@ export function Beginnings({ onReview, onFullSetup }: Props) {
     const next: Picks = [...picks];
     next[field] = name;
     setPicks(next);
-    homeMilestone('start');
-    keepPicks(next);
-    if (arm === 'C') return close();
+    if (arm === 'C') {
+      homeMilestone('start');
+      keepPicks(next, []);
+      return close();
+    }
     if (field === 2) return review(next);
-    advance(field === 0 ? 1 : 2);
+    advance(field === 0 ? 1 : 2, next);
   }
   function options(field: Step, all = false) {
     return <>
@@ -212,7 +233,7 @@ export function Beginnings({ onReview, onFullSetup }: Props) {
     <a className="sr-only focus:not-sr-only" href="#main">Skip to content</a>
     <header>
       <Link className="logo" to="/" aria-label="Make home" onClick={() => {
-        clearPicks(); setPath([]); setPicks(initialPicks(arm)); window.scrollTo(0, 0);
+        clearPicks(); setPath([]); setPicks(defaultPicks(arm)); window.scrollTo(0, 0);
       }}>
         <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" d="M1 10q11 -2 17 5v22Q10 30 1 32M39 10q-11 -2 -17 5v22q8 -7 17 -5M20 0q1 7 8 7 -7 1 -8 7 -1 -6 -8 -7 7 0 8 -7"/></svg>
         <span translate="no">Make</span><span className="library">The Children’s<br />Library</span>
