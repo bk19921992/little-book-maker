@@ -36,8 +36,7 @@ test('a private addition stays out of tab storage and a reload returns to setup'
   await page.getByRole('button', { name: 'Edit the cast' }).click();
   await page.getByRole('textbox', { name: 'Child name' }).fill('Test name');
   await page.getByRole('button', { name: 'Add child' }).click();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('button', { name: 'Create My Story' }).click();
+  await page.getByRole('button', { name: 'Return to review' }).click();
   await expect(page.getByText('Test name', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('Test name');
   await page.reload();

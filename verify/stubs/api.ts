@@ -3,9 +3,35 @@
 const w = () => window as any;
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const VALID = 'Alex runs to nursery today.\nPip wags her tail beside him.\nThey wave to all their friends.\nEveryone smiles and waves back.';
+// A valid guest response for checking the ordinary path separately from repair.
+function bedtimePlan() {
+  const moments = [
+    'The bear hears a tap at the window. A tiny moth is waiting outside.',
+    'Together they look up at a sky with one bright star missing.',
+    'The moth spots a glimmer in the folds of the curtain.',
+    'Bear gently lifts the curtain and finds a sleepy little star.',
+    'The star peeks out between Bear’s paws.',
+    'The moth whirls around the lamp to show the way.',
+    'Bear holds the star up to the open window.',
+    'A little breeze carries the star back into the sky.',
+    'The missing light twinkles just above the rooftop.',
+    'Bear curls up under the quilt and the moth settles beside the bed.',
+  ];
+  return {
+    pages: moments.map((visualBrief, i) => ({ page: i + 1, visualBrief, imagePrompt: 'stub' })),
+    sceneLedger: {
+      locations: { room: 'Cosy room with a round window' }, outfits: { fur: 'Brown fur', wings: 'Silver wings' },
+      scenes: moments.map((_, i) => ({
+        page: i + 1, locationId: 'room', time: 'night', characters: ['bear', 'moth'],
+        outfits: { bear: 'fur', moth: 'wings' }, props: {}, transition: '',
+      })),
+    },
+  };
+}
+
 export const api = {
   planStory: async () => ({
-    outline: { pages: [
+    outline: w().__mode === 'guest-plan' ? bedtimePlan() : { pages: [
       { page: 1, imagePrompt: 'scene one', visualBrief: 'one' },
       { page: 2, imagePrompt: 'scene two', visualBrief: 'two' },
     ] },

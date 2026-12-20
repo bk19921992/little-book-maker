@@ -1,4 +1,5 @@
 import type { StoryConfig } from '../types';
+import { characters } from '../lib/homeChoices';
 import { previewPageSize } from '../lib/format';
 
 export type SetupChapter = 0 | 1 | 2;
@@ -8,6 +9,8 @@ export function StoryChoices({ config, onEdit }: {
   onEdit?: (chapter: SetupChapter) => void;
 }) {
   const { personal, themePreset, themeCustom, imageStyle } = config;
+  const portrait = onEdit && config.characters.length === 1 && !config.children.length
+    ? characters.indexOf(config.characters[0]) : -1;
   const details = [
     ['Reading level', config.readingLevel],
     ['Narration', config.narrationStyle],
@@ -46,9 +49,14 @@ export function StoryChoices({ config, onEdit }: {
       {entries.map(({ label, main, detail }, index) => (
         <div key={label} className="choice-row">
           <h3>{label}</h3>
-          <div>
-            <strong>{main}</strong>
-            {detail && <p>{detail}</p>}
+          <div className="choice-value">
+            {index === 1 && portrait >= 0 && <img src={'/beginnings/' + portrait + '.jpg'}
+              alt="" width="60" height="50" className="choice-portrait" />}
+            <div>
+              <strong>{main}</strong>
+              {detail && <p>{detail}</p>}
+              {index === 1 && !detail && onEdit && <p>Names optional</p>}
+            </div>
             {index === 2 && config.palette.length > 0 && (
               <div className="choice-inks" aria-hidden="true">
                 {config.palette.map((colour, i) => <span key={i} style={{ backgroundColor: colour }} />)}
