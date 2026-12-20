@@ -4,8 +4,8 @@ for (const [width, height] of [[320, 568], [375, 667], [650, 800], [1280, 900]])
   test(`opening, pricing and focus at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     for (const guest of [true, false]) {
-      await page.addInitScript(() => Object.assign(window, { __makeGuest: location.search === '?guest' }));
-      await page.goto(guest ? '/app?guest' : '/app');
+      await page.addInitScript(() => Object.assign(window, { __makeGuest: location.search === '?setup=full' }));
+      await page.goto(guest ? '/app?setup=full' : '/app');
       const title = page.locator('#make-hero-title');
       await expect(title).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
@@ -24,7 +24,7 @@ for (const [width, height] of [[320, 568], [375, 667], [650, 800], [1280, 900]])
 
 test('reload keeps preset choices private to this tab and omits child names', async ({ page }) => {
   await page.addInitScript(() => Object.assign(window, { __makeGuest: true }));
-  await page.goto('/app');
+  await page.goto('/app?setup=full');
   await page.getByRole('button', { name: /^Bedtime / }).click();
   await page.getByRole('button', { name: /^Library corner/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();

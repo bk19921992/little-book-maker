@@ -17,7 +17,7 @@ for (const [width, height] of [[320, 568], [375, 667], [650, 800], [1280, 900]])
 test('guest plan survives account mode switch and Escape, with focus restored', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(() => Object.assign(window, { __makeGuest: true }));
-  await page.goto('/app');
+  await page.goto('/app?setup=full');
   await page.getByRole('button', { name: /^Bedtime / }).click();
   await page.getByRole('button', { name: /^Library corner/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();

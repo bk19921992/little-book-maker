@@ -1,3 +1,4 @@
+import { homeMilestone } from '../lib/homeExperiment';
 import { StoryChoices, type SetupChapter } from './StoryChoices';
 import './create.css';
 import {ScenePlanRepair} from './ScenePlanRepair';
@@ -83,13 +84,16 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
       const planResponse = await api.planStory(config, storyId);
       if ('needsSceneRepair' in planResponse && planResponse.needsSceneRepair) {
         onConfigChange({ storyId, scenePlanDraft: { outline: planResponse.outline, styleBible: planResponse.styleBible, format: planResponse.format, issues: planResponse.issues || [] } });
+        homeMilestone('issue');
         setError('Scene plan saved for local repair. No writing or illustration started.');
         return;
       }
       const guestConfig = { ...config, storyId, scenePlanDraft: { outline: planResponse.outline, styleBible: planResponse.styleBible, format: planResponse.format, issues: [] } };
       onConfigChange({ storyId, scenePlanDraft: guestConfig.scenePlanDraft });
       saveGuestDraft(guestConfig);
+      homeMilestone('plan');
     } catch (err) {
+      homeMilestone('issue');
       setError(err instanceof Error ? err.message : 'Failed to plan the story');
     } finally {
       setIsGenerating(false);
@@ -128,8 +132,11 @@ export const PreviewGenerate: React.FC<PreviewGenerateProps> = ({
         const next={...config,storyId,scenePlanDraft:{outline:planResponse.outline,styleBible:planResponse.styleBible,format:planResponse.format,issues:planResponse.issues || []}};
         onConfigChange({storyId,scenePlanDraft:next.scenePlanDraft});
         if(user)await saveBook(supabase,user.id,next);
+        homeMilestone('issue');
         setError('Scene plan saved for local repair. No writing, illustration or automatic paid retry started.');setIsGenerating(false);setCurrentStep('idle');return;
       }
+
+      if (!draft) homeMilestone('plan');
 
       // Auto format mode: the planner (or a per-book fallback heuristic) picks
       // the shape and layout for this particular story. Resolve it now and use

@@ -3,7 +3,7 @@ import { expect, test, type Locator } from '@playwright/test';
 test('phone setup keeps its action visible and leaves room for keyboard focus', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(() => Object.assign(window, { __makeGuest: true }));
-  await page.goto('/app');
+  await page.goto('/app?setup=full');
 
   const heading = page.getByRole('heading', { name: 'What story shall we tell?' });
   const next = page.getByRole('button', { name: 'Continue' });
