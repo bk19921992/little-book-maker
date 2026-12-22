@@ -60,7 +60,11 @@ export const supabase = {
   }),
   auth: { getUser: async () => ({ data: { user: { id: 'verify-user' } } }) },
   functions: {
-    invoke: async (name: string) => {
+    invoke: async (name: string, options?: { body?: unknown }) => {
+      if (name === 'peecho-quote') {
+        (w().__printerCalls ??= []).push(options?.body);
+        return w().__printerResults?.shift() ?? { data: null, error: { context: { status: 403 } } };
+      }
       // The durable billing-checkout endpoint answers the first book as a
       // free claim the account now owns.
       if (name === 'billing-checkout') {

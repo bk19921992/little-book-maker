@@ -80,7 +80,8 @@ Secrets (`supabase secrets set NAME=value`):
 | `OPENAI_NEXT_MODELS_TEST_USER_ID` | optional new-model pilot | leave unset for normal traffic; set one authorised test user ID to try GPT-6.3 Astra planning/drafting and GPT-Image-2.6 Sunburst art through Make; one attempt per illustration in a six-page square book plus cover |
 | `STRIPE_SECRET_KEY` | paid exports | `sk_test_...` first, `sk_live_...` at launch |
 | `STRIPE_WEBHOOK_SECRET` | stripe-webhook | from step 3 |
-| `PRINT_ENABLED`, `PRINT_PRICE_PENCE`, `PEECHO_API_KEY`, `PEECHO_API_URL`, `PEECHO_OFFERING_ID_A5` (`_A4`, `_SQUARE`, `_LANDSCAPE`), `PRINT_MIN_PAGES`, `PRINT_PAGE_MULTIPLE` | printing | leave unset until step 6 |
+| `OWNER_USER_IDS`, `PEECHO_API_KEY`, `PEECHO_TEST_API_KEY`, `PEECHO_API_BASE` | owner-only catalogue and UK quote | server only, see [printer checks](PRINTER.md) |
+| `PRINT_ENABLED`, `PRINT_PRICE_PENCE`, `PEECHO_API_URL`, `PEECHO_SECRET_KEY`, `PEECHO_OFFERING_ID_SQUARE`, `PRINT_MIN_PAGES`, `PRINT_PAGE_MULTIPLE` | print ordering | stays disabled, separate from price checks |
 | `PRINT_PDF_ENABLED` | optional private print-layout PDF download | set to `true` to enable QA-checked print PDF downloads without enabling print checkout or orders |
 
 ### Native artwork at trim size
@@ -122,7 +123,7 @@ source cannot add native detail. Print checkout and ordering remain off.
 Add `VITE_STRIPE_PUBLISHABLE_KEY` (`pk_test_...`, then `pk_live_...`) for
 Production and Preview, then redeploy. At the 25 October read-only check, only the two Supabase variables
 were listed, so paid checkout shows "Card payments aren't available right now"
-(fresh live first-export success remains unverified). Leave `VITE_PRINT_ENABLED` unset until
+(fresh live first-export success remains unverified). Keep `PRINT_ORDERS_ENABLED` false until
 printing is live.
 
 ## 5. Smoke test (test mode)
@@ -137,17 +138,12 @@ printing is live.
 5. Reload the site, open the book from My books, export again: no new charge.
 6. Check Stripe -> Payments shows GBP amounts of £2.99. Verify a second book cannot start planning, writing or image generation before payment.
 
-## 6. Printing (when ready)
+## 6. Printing remains disabled
 
-1. Peecho account; create offerings for the formats you will sell (A5 is the
-   only one that prints sharply today, see below) and set their ids.
-2. Set `PRINT_PRICE_PENCE` to the price you charge for a printed, delivered
-   book (the product + postage + margin). Without it print cannot be bought.
-3. Keep `PEECHO_API_URL` on Peecho's test endpoint, set `PRINT_ENABLED=true`
-   and `VITE_PRINT_ENABLED=true`, and place a test order. The request shape
-   comes from the original integration and has not been run against Peecho
-   from this repo.
-4. Order a physical proof before switching to the live endpoint.
+Use the [read-only printer checks](PRINTER.md) to check the UK hardback
+catalogue and obtain a wholesale estimate. Neither a sandbox catalogue
+response nor a live quote establishes that a book can be ordered.
+Keep print checkout, ordering, prices and production secrets unchanged.
 
 ## Known limits
 

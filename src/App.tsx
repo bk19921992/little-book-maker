@@ -18,6 +18,7 @@ function HomeRoute() {
 }
 const TestimonialPreview = import.meta.env.DEV && import.meta.env.VITE_SHOW_TESTIMONIAL_PREVIEW === "true" ? lazy(() => import("./pages/TestimonialPreview")) : null;
 const ExportProofPreview = import.meta.env.DEV && import.meta.env.VITE_SHOW_EXPORT_PROOF === "true" ? lazy(() => import("./pages/ExportProofPreview")) : null;
+const PrinterCheck = lazy(() => import("./pages/PrinterCheck"));
 const BookApp = lazy(() => import("./pages/BookApp"));
 const Sample = lazy(() => import("./pages/Sample"));
 const Bedtime = lazy(() => import("./pages/Bedtime"));
@@ -45,6 +46,7 @@ const App = () => (
                 <Suspense fallback={<p role="status" className="p-8 text-center">Opening your books...</p>}><BookApp /></Suspense>
               )}
             />
+            <Route path="/printer-check" element={<Suspense fallback={<p role="status" className="p-8 text-center">Opening printer check…</p>}><PrinterCheck /></Suspense>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

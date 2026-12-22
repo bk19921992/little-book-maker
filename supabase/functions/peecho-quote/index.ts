@@ -13,10 +13,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 // Configuration: PEECHO_API_KEY (merchant key, already used by
 // create-print-order) and PEECHO_API_BASE (optional, defaults to the live
 // catalogue at https://www.peecho.com). Set https://test.www.peecho.com
-// for the test catalogue. Self-contained (no _shared imports) so it can deploy from
-// the dashboard editor as a single file; CORS mirrors _shared/cors.ts.
+// with its own PEECHO_TEST_API_KEY for the test catalogue. No _shared
+// imports, so it can deploy as a single file. CORS mirrors _shared/cors.ts.
 
 const DEFAULT_BASE = 'https://www.peecho.com';
+const TEST_BASE = 'https://test.www.peecho.com';
 
 function corsHeaders(req: Request): Record<string, string> {
   const allowed = (Deno.env.get('ALLOWED_ORIGINS') || 'https://little-book-maker.vercel.app')
@@ -41,31 +42,37 @@ const num = (v: unknown): number | null =>
 const str = (v: unknown): string | null => (typeof v === 'string' && v.length <= 200 ? v : null);
 
 // Whitelisted offering shape from GET /rest/v3/offering/list.
-function sanitizeOffering(raw: unknown) {
+function sanitizeOffering(raw: unknown, binding: 'HC' | 'SC' | null) {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const pricing = (o.pricingDto && typeof o.pricingDto === 'object' ? o.pricingDto : {}) as Record<string, unknown>;
   return {
     id: num(o.id),
     name: str(o.name),
+    binding,
     paperType: str(o.paperType),
     catalogueItemCode: str(o.catalogueItemCode),
+    minimumQuantity: num(o.minimumQuantity),
     minNumberOfPages: num(o.minNumberOfPages),
     maxNumberOfPages: num(o.maxNumberOfPages),
     dimensionWidth: num(o.dimensionWidth),
     dimensionHeight: num(o.dimensionHeight),
+    dynamicSize: o.dynamicSize === undefined ? false : typeof o.dynamicSize === 'boolean' ? o.dynamicSize : null,
+    minDimensionWidth: num(o.minDimensionWidth),
+    minDimensionHeight: num(o.minDimensionHeight),
     currency: str(pricing.currency),
     price: num(pricing.price),
     pricePerPage: num(pricing.pricePerPage),
   };
 }
 
-// The offering list groups products under category codes (BO.SC, ...).
+// Read binding from the BO subgroup. Product names are unreliable.
 function collectOfferings(body: unknown) {
   const bo = (body && typeof body === 'object' ? (body as Record<string, unknown>).BO : null);
   const out: ReturnType<typeof sanitizeOffering>[] = [];
   if (bo && typeof bo === 'object') {
-    for (const v of Object.values(bo as Record<string, unknown>)) {
-      if (Array.isArray(v)) for (const item of v) out.push(sanitizeOffering(item));
+    for (const [category, offerings] of Object.entries(bo as Record<string, unknown>)) {
+      const binding = category === 'HC' || category === 'SC' ? category : null;
+      if (Array.isArray(offerings)) for (const item of offerings) out.push(sanitizeOffering(item, binding));
     }
   }
   return out;
@@ -129,16 +136,18 @@ function sanitizeQuote(body: unknown, req: { offeringId: number; numberOfPages: 
 // so even an upstream body that echoes the key inside a field cannot leak.
 function scrubKey(text: string, apiKey: string): string {
   const escaped = JSON.stringify(apiKey).slice(1, -1);
-  return text.split(apiKey).join('[redacted]').split(escaped).join('[redacted]');
+  return text.split(apiKey).join('[redacted]').split(escaped).join('[redacted]')
+    .split(encodeURIComponent(apiKey)).join('[redacted]');
 }
 
 serve(async (req) => {
-  const cors = corsHeaders(req);
+  const headers = { ...corsHeaders(req), 'Cache-Control': 'no-store' };
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: cors });
+    return new Response('ok', { headers });
   }
+  const jsonHeaders = { ...headers, 'Content-Type': 'application/json' };
   const json = (status: number, body: Record<string, unknown>) =>
-    new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+    new Response(JSON.stringify(body), { status, headers: jsonHeaders });
 
   try {
     const authHeader = req.headers.get('Authorization') || '';
@@ -163,11 +172,16 @@ serve(async (req) => {
       return json(400, { ok: false, error: 'Unknown action. Use list or quote.' });
     }
 
-    const apiKey = Deno.env.get('PEECHO_API_KEY');
-    if (!apiKey) {
+    const base = (Deno.env.get('PEECHO_API_BASE') ?? DEFAULT_BASE).replace(/\/$/, '');
+    if (base !== DEFAULT_BASE && base !== TEST_BASE) {
       return json(503, { ok: false, error: 'Printer is not configured yet.' });
     }
-    const base = (Deno.env.get('PEECHO_API_BASE') || DEFAULT_BASE).replace(/\/+$/, '');
+    const environment = base === TEST_BASE ? 'test' : 'live';
+
+    const apiKey = Deno.env.get(environment === 'test' ? 'PEECHO_TEST_API_KEY' : 'PEECHO_API_KEY');
+    if (!apiKey?.trim()) {
+      return json(503, { ok: false, error: 'Printer is not configured yet.' });
+    }
 
     if (body.action === 'list') {
       const country = typeof body.countryCode === 'string' && /^[A-Z]{2}$/i.test(body.countryCode) ? body.countryCode.toUpperCase() : 'GB';
@@ -175,7 +189,7 @@ serve(async (req) => {
       const url = `${base}/rest/v3/offering/list?merchantApiKey=${encodeURIComponent(apiKey)}&countryIsoCode2=${country}&currency=${currency}`;
       let res: Response;
       try {
-        res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+        res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15_000) });
       } catch {
         return json(503, { ok: false, error: 'Printer catalogue unavailable.' });
       }
@@ -185,8 +199,8 @@ serve(async (req) => {
         return json(503, { ok: false, error: 'Printer catalogue unavailable.', upstreamStatus: res.status });
       }
       const offerings = collectOfferings(await res.json());
-      const payload = scrubKey(JSON.stringify({ ok: true, environment: base.includes('test.') ? 'test' : 'live', country, currency, offerings }), apiKey);
-      return new Response(payload, { status: 200, headers: { ...cors, 'Content-Type': 'application/json' } });
+      const payload = scrubKey(JSON.stringify({ ok: true, environment, country, currency, offerings }), apiKey);
+      return new Response(payload, { status: 200, headers: jsonHeaders });
     }
 
     // quote: { action:'quote', offeringId, numberOfPages, quantity?, countryCode?, currency? }
@@ -202,6 +216,7 @@ serve(async (req) => {
     try {
       res = await fetch(`${base}/rest/v3/quote`, {
         method: 'POST',
+        redirect: 'error',
         signal: AbortSignal.timeout(15_000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ apiKey, countryCode: country, currency, items: [{ offeringId, numberOfPages, quantity }] }),
@@ -218,8 +233,8 @@ serve(async (req) => {
       console.error('Peecho quote failed validation/binding');
       return json(503, { ok: false, error: 'Printer quote unavailable.' });
     }
-    const payload = scrubKey(JSON.stringify({ ok: true, environment: base.includes('test.') ? 'test' : 'live', ...quote }), apiKey);
-    return new Response(payload, { status: 200, headers: { ...cors, 'Content-Type': 'application/json' } });
+    const payload = scrubKey(JSON.stringify({ ok: true, environment, country, ...quote }), apiKey);
+    return new Response(payload, { status: 200, headers: jsonHeaders });
   } catch (error) {
     console.error('peecho-quote error:', error instanceof Error ? error.name : 'unknown');
     return json(500, { ok: false, error: 'Unexpected server error' });
