@@ -54,6 +54,7 @@ export default function GuidePage({ guide }: { guide: GuidePageContent }) {
             })}
           </ol>
           <p className="guide-print">{GUIDE_PRINT}</p>
+          <Link to="/bedtime-stories" className="inline-flex items-center min-h-11 underline underline-offset-4 font-bold">Read a free bedtime story with two endings</Link>
         </section>
         {guide.faq.length > 0 && (
           <section className="sprout-faq sprout-wrap" aria-labelledby="guide-faq-title">

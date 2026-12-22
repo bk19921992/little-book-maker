@@ -1,8 +1,9 @@
+import { BEDTIME_PATHS } from './publicPages.ts';
 import { rootAuthDestination } from './authCallback.ts';
 export const ANALYTICS_ORIGIN = 'https://make.thechildrenslibrary.uk';
 // Public, content-only routes. Everything else (/app, auth callbacks, unknown
 // paths) is treated as private and its events are dropped.
-export const PUBLIC_PATHS = ['/', '/sample', '/guides/personalised-christmas-book', '/guides/personalised-birthday-book'] as const;
+export const PUBLIC_PATHS = ['/', '/sample', '/guides/personalised-christmas-book', '/guides/personalised-birthday-book', ...BEDTIME_PATHS] as const;
 // The only custom events allowed through the gate: the CTA click on each guide,
 // fired on a public page. Everything else custom is dropped.
 export const ALLOWED_CUSTOM_EVENTS = ['christmas-guide-cta', 'birthday-guide-cta'] as const;

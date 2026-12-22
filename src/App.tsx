@@ -8,7 +8,7 @@ import SiteAnalytics from "@/components/SiteAnalytics";
 import "./pages/app-entry.css";
 import Landing from "./pages/Landing";
 import NotFound from "./pages/NotFound";
-import { GUIDE_PAGES } from "./lib/publicPages";
+import { BEDTIME_PATHS, GUIDE_PAGES } from "./lib/publicPages";
 
 import { rootAuthDestination } from "./lib/authCallback";
 function HomeRoute() {
@@ -20,6 +20,7 @@ const TestimonialPreview = import.meta.env.DEV && import.meta.env.VITE_SHOW_TEST
 const ExportProofPreview = import.meta.env.DEV && import.meta.env.VITE_SHOW_EXPORT_PROOF === "true" ? lazy(() => import("./pages/ExportProofPreview")) : null;
 const BookApp = lazy(() => import("./pages/BookApp"));
 const Sample = lazy(() => import("./pages/Sample"));
+const Bedtime = lazy(() => import("./pages/Bedtime"));
 const GuidePage = lazy(() => import("./pages/GuidePage"));
 const queryClient = new QueryClient();
 
@@ -36,6 +37,7 @@ const App = () => (
             {ExportProofPreview && <Route path="/export-proof" element={<Suspense fallback={<p role="status">Opening preview...</p>}><ExportProofPreview /></Suspense>} /> }
             <Route path="/" element={<HomeRoute />} />
             <Route path="/sample" element={<Suspense fallback={<p role="status" className="p-8 text-center">Opening sample story...</p>}><Sample /></Suspense>} />
+            {BEDTIME_PATHS.map(path => <Route key={path} path={path} element={<Suspense fallback={<p role="status" className="p-8 text-center">Opening the story…</p>}><Bedtime key={path} path={path} /></Suspense>} />)}
             {GUIDE_PAGES.map(guide => <Route key={guide.path} path={guide.path} element={<Suspense fallback={<p role="status" className="p-8 text-center">Opening the guide...</p>}><GuidePage key={guide.path} guide={guide} /></Suspense>} />)}
             <Route
               path="/app"

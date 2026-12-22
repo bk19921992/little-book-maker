@@ -2,6 +2,7 @@
 // and link previews see the right title, address and words without running the app. React
 // replaces the #root content when it loads. The home page body is left alone: it is under
 // trial (docs/HOME_EXPERIMENT.md) and draws one of four designs in the browser.
+import { BEDTIME_STORIES, MOON_STORY, NEXT_READS } from '../src/lib/bedtimeStories.ts';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +22,12 @@ export function renderPage(template, meta, body, data) {
     [/<\/head>/, `${data.map((item) => `<script type="application/ld+json">${JSON.stringify(item).replace(/</g, '\\u003c')}</script>\n  `).join('')}</head>`],
     [/<div id="root"><\/div>/, `<div id="root"><div class="sprout-landing"><main class="sprout-wrap">${body}</main></div></div>`],
   ];
+  if (meta.shareImage) {
+    swaps.push(
+      [/https:\/\/make\.thechildrenslibrary\.uk\/og-image\.jpg/g, SITE + meta.shareImage.path],
+      [/<meta property="og:image:alt" content="[^"]*" \/>/, `<meta property="og:image:alt" content="${escape(meta.shareImage.alt)}" />`],
+    );
+  }
   return swaps.reduce((html, [pattern, value]) => {
     if (!pattern.test(html)) throw new Error(`prerender: index.html is missing ${pattern}`);
     return html.replace(pattern, () => value);
@@ -35,12 +42,26 @@ const breadcrumb = (meta, name) => ({
   ],
 });
 
+const bedtimeLink = `<p><a href="${MOON_STORY.path}">Read a free bedtime story with two endings</a></p>`;
+
+export function bedtimeBody(story) {
+  const next = story === MOON_STORY
+    ? NEXT_READS.map(s => `<li><a href="${s.path}">${escape(s.preference)} · ${escape(s.name)}</a></li>`).join('')
+    : '';
+  return `<h1>${escape(story.name)}</h1><img src="${story.art}" alt="${escape(story.alt)}" width="480" />` +
+    story.text.map(line => `<p>${escape(line)}</p>`).join('') +
+    `<h2>${escape(story.question)}</h2>` +
+    story.choices.map(([label, ending]) => `<details><summary>${escape(label)}</summary><p>${escape(ending)}</p></details>`).join('') +
+    `<p><a href="/app">Start a picture book</a></p><p>${escape(GUIDE_PRICE)}</p>` +
+    (next ? `<h2>What would you like next time?</h2><p>Choose another free story. We use page visit totals to help decide what to write next.</p><ul>${next}</ul>` : bedtimeLink);
+}
+
 export function guideBody(guide) {
   return `<h1>${escape(guide.heading)}</h1><p>${escape(guide.intro)}</p>` +
     `<p><a href="/app">${escape(guide.cta.label)}</a> <a href="/sample">See a sample story</a></p>` +
     `<p>${escape(GUIDE_PRICE)}</p>` +
     guide.steps.map((s) => `<h2>${escape(s.title)}</h2><p>${escape(s.text)}</p>`).join('') +
-    `<p>${escape(GUIDE_PRINT)}</p>` +
+    `<p>${escape(GUIDE_PRINT)}</p>` + bedtimeLink +
     guide.faq.map((f) => `<h2>${escape(f.question)}</h2><p>${escape(f.answer)}</p>`).join('') +
     `<h2>${escape(guide.library.heading.join(' '))}</h2><ul>${guide.library.links.map(([label, url]) => `<li><a href="${escape(url)}">${escape(label)}</a></li>`).join('')}</ul>`;
 }
@@ -54,10 +75,10 @@ export function guideData(guide) {
   return data;
 }
 
-export const sampleBody = () => `<p>Sample story</p><h1>Fern and the Moon Lantern</h1>${samplePages.map((p) => `<p>${escape(p.text)}</p>`).join('')}<p><a href="/app">Create your first book</a></p>`;
+export const sampleBody = () => `<p>Sample story</p><h1>Fern and the Moon Lantern</h1>${samplePages.map((p) => `<p>${escape(p.text)}</p>`).join('')}<p><a href="/app">Create your first book</a></p>${bedtimeLink}`;
 
 export function sitemap() {
-  const paths = ['/', SAMPLE_META.path, ...GUIDE_PAGES.map((g) => g.path)];
+  const paths = ['/', SAMPLE_META.path, ...[...GUIDE_PAGES, ...BEDTIME_STORIES].map(page => page.path)];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${SITE}${p}</loc></url>\n`).join('')}</urlset>\n`;
 }
 
@@ -71,8 +92,15 @@ async function main(dist) {
   };
   await write(SAMPLE_META.path, renderPage(template, SAMPLE_META, sampleBody(), [breadcrumb(SAMPLE_META, 'Sample story')]));
   for (const guide of GUIDE_PAGES) await write(guide.path, renderPage(template, guide, guideBody(guide), guideData(guide)));
+  for (const story of BEDTIME_STORIES) {
+    const data = [breadcrumb(story, story.name), {
+      '@context': 'https://schema.org', '@type': 'ShortStory',
+      name: story.name, url: SITE + story.path, inLanguage: 'en-GB', image: SITE + story.art,
+    }];
+    await write(story.path, renderPage(template, story, bedtimeBody(story), data));
+  }
   await fs.writeFile(path.join(dist, 'sitemap.xml'), sitemap());
-  console.log(`prerender: wrote ${GUIDE_PAGES.length + 1} pages and sitemap.xml`);
+  console.log(`prerender: wrote ${GUIDE_PAGES.length + BEDTIME_STORIES.length + 1} pages and sitemap.xml`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main(path.resolve(process.argv[2] ?? 'dist'));
