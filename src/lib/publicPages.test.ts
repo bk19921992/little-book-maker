@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PUBLIC_PATHS, ALLOWED_CUSTOM_EVENTS } from './analyticsPrivacy.ts';
-import { GUIDE_PAGES, HOME_META, SAMPLE_META, SITE, samplePages } from './publicPages.ts';
+import { GUIDE_PAGES, GUIDE_PRICE, GUIDE_PRINT, HOME_META, SAMPLE_META, SITE, samplePages } from './publicPages.ts';
 import { guideBody, guideData, renderPage, sampleBody, sitemap } from '../../scripts/prerender.mjs';
 
 const template = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
@@ -29,6 +29,11 @@ test('each static page keeps the app scripts and shows its own words', () => {
     assert.ok(html.includes(`<link rel="canonical" href="${SITE}${guide.path}" />`));
     assert.equal(html.match(/<h1>/g)?.length, 1);
     assert.ok(html.includes('src="/src/main.tsx"'));
+    assert.ok(html.includes(`<h1>${guide.heading}</h1>`));
+    assert.ok(html.includes(`<a href="/app">${guide.cta.label}</a>`));
+    assert.ok(html.includes(GUIDE_PRICE));
+    assert.ok(html.includes(GUIDE_PRINT));
+    assert.ok(fs.existsSync(new URL(`../../public${guide.art}`, import.meta.url)));
     for (const f of guide.faq) assert.ok(html.includes(f.question));
   }
   const sample = renderPage(template, SAMPLE_META, sampleBody(), []);

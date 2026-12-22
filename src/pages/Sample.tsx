@@ -1,3 +1,4 @@
+import { usePublicPageEntry } from '@/lib/usePublicPageEntry';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, PencilLine } from 'lucide-react';
@@ -7,12 +8,14 @@ import { SAMPLE_META, samplePages } from '@/lib/publicPages';
 import { applyPageMeta } from '@/lib/pageMeta';
 import { MAINTENANCE_CREDITS_PAUSED, MAINTENANCE_STATUS_SHORT } from '@/lib/pricing';
 import './landing.css';
+import './public-entry.css';
 
 export default function Sample() {
+  usePublicPageEntry();
   useEffect(() => applyPageMeta(SAMPLE_META), []);
 
   return (
-    <div className="sprout-landing">
+    <div className="sprout-landing public-sample">
       <a className="sprout-skip" href="#main">Skip to content</a>
       <header className="sprout-header sprout-wrap">
         <Link className="sprout-brand" to="/" aria-label="Make, by The Children's Library - home"><img src="/favicon.svg" alt="" width="28" height="28" /><span translate="no">Make</span><span className="sprout-brand-parent">The Children's Library</span></Link>
@@ -22,7 +25,7 @@ export default function Sample() {
         <section className="sprout-sample-hero sprout-wrap" aria-labelledby="sample-title">
           <div>
             <p className="sprout-eyebrow"><BookOpen aria-hidden="true" /> Sample story</p>
-            <h1 id="sample-title">Fern and the<br /><em>Moon Lantern.</em></h1>
+            <h1 tabIndex={-1} id="sample-title">Fern and the<br /><em>Moon Lantern.</em></h1>
             <p className="sprout-intro">Follow Fern and Pip through the garden in this six-page sample. Turn the pages together or scroll down to read the whole story.</p>
             <div className="sprout-actions">
               <StoryReader title="Fern and the Moon Lantern" pages={samplePages}>

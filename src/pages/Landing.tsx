@@ -1,3 +1,4 @@
+import { usePublicPageEntry } from '@/lib/usePublicPageEntry';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, BookOpen, Sprout, PencilLine, Download, ChevronDown } from 'lucide-react';
 import { PRICES, ADDITIONAL_BOOK_POLICY, PAID_CHECKOUT_ENABLED, PAID_CHECKOUT_NOTICE } from '@/lib/pricing';
@@ -14,6 +15,7 @@ const questions = [
 ];
 
 export default function Landing() {
+  usePublicPageEntry();
   const navigate = useNavigate();
   const fullSetup = () => {
     homeMilestone('start');

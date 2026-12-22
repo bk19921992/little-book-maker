@@ -5,7 +5,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GUIDE_PAGES, SAMPLE_META, SITE, samplePages } from '../src/lib/publicPages.ts';
+import { GUIDE_PAGES, GUIDE_PRICE, GUIDE_PRINT, SAMPLE_META, SITE, samplePages } from '../src/lib/publicPages.ts';
 
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -36,9 +36,11 @@ const breadcrumb = (meta, name) => ({
 });
 
 export function guideBody(guide) {
-  return `<p>${escape(guide.eyebrow)}</p><h1>${escape(guide.heading)}</h1><p>${escape(guide.intro)}</p>` +
-    guide.steps.map((s) => `<h2>${escape(s.title)}</h2><p>${escape(s.text)}</p>`).join('') +
+  return `<h1>${escape(guide.heading)}</h1><p>${escape(guide.intro)}</p>` +
     `<p><a href="/app">${escape(guide.cta.label)}</a> <a href="/sample">See a sample story</a></p>` +
+    `<p>${escape(GUIDE_PRICE)}</p>` +
+    guide.steps.map((s) => `<h2>${escape(s.title)}</h2><p>${escape(s.text)}</p>`).join('') +
+    `<p>${escape(GUIDE_PRINT)}</p>` +
     guide.faq.map((f) => `<h2>${escape(f.question)}</h2><p>${escape(f.answer)}</p>`).join('') +
     `<h2>${escape(guide.library.heading.join(' '))}</h2><ul>${guide.library.links.map(([label, url]) => `<li><a href="${escape(url)}">${escape(label)}</a></li>`).join('')}</ul>`;
 }

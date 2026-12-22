@@ -1,0 +1,128 @@
+/* The guides share the studio's local typefaces and paper colours. */
+.sprout-landing:is(.public-guide, .public-sample) {
+  --sprout-ink: #1a382e;
+  --sprout-muted: #515c52;
+  --sprout-paper: #fcf8ef;
+  --sprout-line: #d9d0bf;
+  --sprout-green: #24563e;
+  --sprout-hover: #163c2c;
+  font-family: "Beginnings Sans", Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+:is(.public-guide, .public-sample) .sprout-wrap { width: min(90%, 1100px); }
+:is(.public-guide, .public-sample) .sprout-header { padding-block: .75rem; gap: .75rem; }
+:is(.public-guide, .public-sample) .sprout-brand { font: 2rem/1 "Beginnings Serif", Georgia, serif; }
+:is(.public-guide, .public-sample) .sprout-brand-parent {
+  font: 700 .78rem/1.2 "Beginnings Sans", Arial, sans-serif;
+}
+:is(.public-guide, .public-sample) .sprout-nav-link { white-space: nowrap; }
+:is(.public-guide, .public-sample) h1,
+:is(.public-guide, .public-sample) h2 {
+  font-family: "Beginnings Serif", Georgia, serif;
+  letter-spacing: -.045em;
+}
+:is(.public-guide, .public-sample) h1:focus-visible { outline: 2px solid var(--sprout-green); outline-offset: 4px; }
+:is(.public-guide, .public-sample) .sprout-button {
+  border-radius: 4rem;
+  background: #9d3627;
+  color: #fffdf6;
+  font-weight: 700;
+  gap: 1rem;
+}
+:is(.public-guide, .public-sample) .sprout-button:hover { background: #7c291b; }
+:is(.public-guide, .public-sample) .sprout-footer a { display: inline-flex; align-items: center; min-height: 44px; }
+.public-guide .guide-intro {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  column-gap: 6%;
+  align-content: center;
+  padding-block: clamp(2.5rem, 5vw, 4.75rem);
+}
+.public-guide .guide-intro h1 { font-size: clamp(2.75rem, 5.2vw, 4.4rem); align-self: end; line-height: 1.01; }
+.public-guide .guide-art {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  align-self: center;
+  border-radius: 1rem;
+  box-shadow: 0 3px #fffcf4, 0 5px #d5c7b0, 0 8px #fffcf4, 0 10px #d5c7b0, 0 20px 28px #54341218;
+}
+.public-guide .guide-art img { width: 100%; height: auto; border-radius: inherit; }
+.public-guide .sprout-intro { font-size: 1.125rem; line-height: 1.55; margin: 1.35rem 0; max-width: 42ch; text-wrap: pretty; }
+.public-guide .sprout-actions { align-self: start; margin: 0; gap: .8rem 1.25rem; }
+.public-guide .guide-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  font-size: .95rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.public-guide .sprout-note { font-size: .93rem; margin: 0; line-height: 1.5; max-width: 48ch; text-wrap: pretty; }
+.public-guide .guide-steps { border-block: 1px solid var(--sprout-line); padding-block: 2.25rem; }
+.public-guide .sprout-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3rem; }
+.public-guide .sprout-steps li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  gap: .8rem;
+  border: 0;
+  padding: 0;
+}
+.public-guide .sprout-step-number { padding: 0; font-size: 1rem; color: #9d3627; }
+.public-guide .sprout-steps li > div { grid-column: 1 / -1; align-self: start; }
+.public-guide .sprout-steps li > svg { grid-column: 2; grid-row: 1; margin: 0; }
+.public-guide .sprout-steps h2 { font-size: clamp(1.45rem, 2vw, 1.7rem); margin-bottom: .65rem; letter-spacing: -.03em; }
+.public-guide .guide-print { font-size: .93rem; margin-top: 1.6rem; color: var(--sprout-muted); }
+.public-guide .sprout-audience { border: 0; }
+.public-guide .sprout-faq { border-bottom: 1px solid var(--sprout-line); }
+.public-guide .sprout-audience a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.public-guide .sprout-audience svg { flex-shrink: 0; }
+@media (max-width: 760px) {
+  :is(.public-guide, .public-sample) .sprout-header { padding-block: .4rem; }
+  :is(.public-guide, .public-sample) .sprout-header .sprout-brand-parent { display: none; }
+  :is(.public-guide, .public-sample) .sprout-header .sprout-brand { font-size: 1.75rem; }
+  .public-guide .guide-intro {
+    grid-template-columns: minmax(0,1fr);
+    justify-items: center;
+    text-align: center;
+    padding-block: 1.4rem 2rem;
+    row-gap: 1rem;
+  }
+  .public-guide .guide-intro h1 { font-size: clamp(2.1rem, 8.5vw, 3.3rem); max-width: 14ch; }
+  .public-guide .guide-art {
+    grid-column: auto;
+    grid-row: auto;
+    width: min(75%, 32svh, 19rem);
+    border-radius: .65rem;
+    box-shadow: 0 2px #fffcf4, 0 3px #d5c7b0, 0 5px #fffcf4, 0 6px #d5c7b0, 0 10px 15px #54341218;
+  }
+  .public-guide .sprout-intro { font-size: 1rem; line-height: 1.4; margin: .3rem 0 0; }
+  .public-guide .sprout-actions { justify-content: center; gap: .5rem 1rem; max-width: 31rem; }
+  .public-guide .sprout-note { font-size: .875rem; line-height: 1.4; }
+  .public-guide .sprout-steps { grid-template-columns: 1fr; gap: 1.65rem; }
+  .public-guide .sprout-steps li { gap: .5rem; }
+  .public-guide .sprout-steps p { max-width: none; }
+  .public-sample .sprout-sample-hero { padding-block: 2rem; }
+}
+@media (max-width: 500px) {
+  .public-guide .sprout-actions { flex-direction: column; width: 100%; }
+  .public-guide .sprout-button { width: 100%; padding-inline: .7rem; }
+  .public-guide .guide-sample { order: 1; }
+}
+@media (max-height: 630px) and (max-width: 760px) {
+  .public-guide .guide-intro { row-gap: .75rem; padding-block: 1rem; }
+  .public-guide .guide-art { width: min(64%, 28svh); }
+  .public-guide .sprout-intro { font-size: .95rem; }
+  .public-sample .sprout-sample-hero { padding-block: 1.5rem; }
+}
