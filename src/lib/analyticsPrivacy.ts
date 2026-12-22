@@ -2,10 +2,10 @@ import { rootAuthDestination } from './authCallback.ts';
 export const ANALYTICS_ORIGIN = 'https://make.thechildrenslibrary.uk';
 // Public, content-only routes. Everything else (/app, auth callbacks, unknown
 // paths) is treated as private and its events are dropped.
-export const PUBLIC_PATHS = ['/', '/sample', '/guides/personalised-christmas-book'] as const;
-// The only custom event allowed through the gate: the Christmas guide's CTA
-// click, fired on a public page. Everything else custom is dropped.
-export const ALLOWED_CUSTOM_EVENTS = ['christmas-guide-cta'] as const;
+export const PUBLIC_PATHS = ['/', '/sample', '/guides/personalised-christmas-book', '/guides/personalised-birthday-book'] as const;
+// The only custom events allowed through the gate: the CTA click on each guide,
+// fired on a public page. Everything else custom is dropped.
+export const ALLOWED_CUSTOM_EVENTS = ['christmas-guide-cta', 'birthday-guide-cta'] as const;
 type Event={type:string;url:string;name?:string};
 const publicPage=(raw:string):boolean=>{try{const u=new URL(raw);return u.origin===ANALYTICS_ORIGIN&&(PUBLIC_PATHS as readonly string[]).includes(u.pathname)&&!rootAuthDestination(u.pathname,u.search,u.hash)}catch{return false}};
 // Vercel appends document.referrer AFTER beforeSend. The supported safe

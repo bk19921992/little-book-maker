@@ -1,20 +1,16 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, PencilLine } from 'lucide-react';
 import hero from '@/assets/storybook-hero.jpg';
 import { StoryReader } from '@/components/StoryReader';
+import { SAMPLE_META, samplePages } from '@/lib/publicPages';
+import { applyPageMeta } from '@/lib/pageMeta';
 import { MAINTENANCE_CREDITS_PAUSED, MAINTENANCE_STATUS_SHORT } from '@/lib/pricing';
 import './landing.css';
 
-const samplePages = [
-  ['1', 'Fern the fox found a silver lantern at the bottom of the garden. It glowed whenever someone told the truth kindly.'],
-  ['2', '"We should find its owner," said Pip the wren. So they followed the moonlit footprints past the vegetable patch.'],
-  ['3', 'At the old apple tree, a hedgehog was searching for his way home. Fern lifted the lantern, and the path lit up one step at a time.'],
-  ['4', '"I was worried I would be lost all night," said the hedgehog. "You do not have to do it alone," Fern replied.'],
-  ['5', 'They walked together until the hedgehog\'s little round door appeared beneath the rose bush. Inside, a warm light was waiting.'],
-  ['6', 'The lantern belonged to no one and everyone. From that night on, it hung by the garden gate, ready to help the next traveller.'],
-].map(([page, text]) => ({ page: Number(page), text }));
-
 export default function Sample() {
+  useEffect(() => applyPageMeta(SAMPLE_META), []);
+
   return (
     <div className="sprout-landing">
       <a className="sprout-skip" href="#main">Skip to content</a>
@@ -56,7 +52,7 @@ export default function Sample() {
           <p>Generated stories are a starting point. You can edit the words, review the illustrations and download the finished PDF when it feels right.</p>
         </section>
       </main>
-      <footer className="sprout-footer sprout-wrap"><Link className="sprout-brand" to="/"><img src="/favicon.svg" alt="" width="28" height="28" /><span translate="no">Make</span><span className="sprout-brand-parent">The Children's Library</span></Link><p>Little books. Made for reading together.</p><Link to="/app">Open your books <ArrowRight aria-hidden="true" /></Link></footer>
+      <footer className="sprout-footer sprout-wrap"><Link className="sprout-brand" to="/"><img src="/favicon.svg" alt="" width="28" height="28" /><span translate="no">Make</span><span className="sprout-brand-parent">The Children's Library</span></Link><p>Little books. Made for reading together.</p><Link to="/guides/personalised-birthday-book">A personalised birthday book</Link><Link to="/app">Open your books <ArrowRight aria-hidden="true" /></Link></footer>
     </div>
   );
 }

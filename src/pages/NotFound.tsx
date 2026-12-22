@@ -1,24 +1,24 @@
-import { useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
+import './landing.css';
 
-const NotFound = () => {
-  const location = useLocation();
-
-  useEffect(() => {
-    console.error("404 Error: User attempted to access non-existent route:", location.pathname);
-  }, [location.pathname]);
-
+export default function NotFound() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">404</h1>
-        <p className="mb-4 text-xl text-gray-600">Oops! Page not found</p>
-        <a href="/" className="text-blue-500 underline hover:text-blue-700">
-          Return to Home
-        </a>
-      </div>
+    <div className="sprout-landing" style={{ minHeight: '100vh' }}>
+      <header className="sprout-header sprout-wrap">
+        <Link className="sprout-brand" to="/" aria-label="Make, by The Children's Library - home"><img src="/favicon.svg" alt="" width="28" height="28" /><span translate="no">Make</span><span className="sprout-brand-parent">The Children's Library</span></Link>
+      </header>
+      <main id="main" className="sprout-hero sprout-wrap">
+        <div>
+          <p className="sprout-eyebrow">Page not found</p>
+          <h1>This page has wandered off.</h1>
+          <p className="sprout-intro">The address may be mistyped, or the page may have moved. Your saved books are safe in your account.</p>
+          <div className="sprout-actions">
+            <Link className="sprout-button" to="/">Go to the home page <ArrowRight aria-hidden="true" /></Link>
+            <Link className="sprout-secondary" to="/app?mode=sign-in">Open your books</Link>
+          </div>
+        </div>
+      </main>
     </div>
   );
-};
-
-export default NotFound;
+}
