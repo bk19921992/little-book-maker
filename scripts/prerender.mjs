@@ -1,0 +1,76 @@
+// Runs after `vite build`. Gives the sample and guide pages their own HTML, so search engines
+// and link previews see the right title, address and words without running the app. React
+// replaces the #root content when it loads. The home page body is left alone: it is under
+// trial (docs/HOME_EXPERIMENT.md) and draws one of four designs in the browser.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { GUIDE_PAGES, SAMPLE_META, SITE, samplePages } from '../src/lib/publicPages.ts';
+
+const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+export function renderPage(template, meta, body, data) {
+  const url = SITE + meta.path;
+  const swaps = [
+    [/<title>[\s\S]*?<\/title>/, `<title>${escape(meta.title)}</title>`],
+    [/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${escape(meta.description)}" />`],
+    [/<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${url}" />`],
+    [/<meta property="og:title" content="[^"]*" \/>/, `<meta property="og:title" content="${escape(meta.title)}" />`],
+    [/<meta property="og:description" content="[^"]*" \/>/, `<meta property="og:description" content="${escape(meta.description)}" />`],
+    [/<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${url}" />`],
+    [/<\/head>/, `${data.map((item) => `<script type="application/ld+json">${JSON.stringify(item).replace(/</g, '\\u003c')}</script>\n  `).join('')}</head>`],
+    [/<div id="root"><\/div>/, `<div id="root"><div class="sprout-landing"><main class="sprout-wrap">${body}</main></div></div>`],
+  ];
+  return swaps.reduce((html, [pattern, value]) => {
+    if (!pattern.test(html)) throw new Error(`prerender: index.html is missing ${pattern}`);
+    return html.replace(pattern, () => value);
+  }, template);
+}
+
+const breadcrumb = (meta, name) => ({
+  '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Make', item: `${SITE}/` },
+    { '@type': 'ListItem', position: 2, name, item: SITE + meta.path },
+  ],
+});
+
+export function guideBody(guide) {
+  return `<p>${escape(guide.eyebrow)}</p><h1>${escape(guide.heading)}</h1><p>${escape(guide.intro)}</p>` +
+    guide.steps.map((s) => `<h2>${escape(s.title)}</h2><p>${escape(s.text)}</p>`).join('') +
+    `<p><a href="/app">${escape(guide.cta.label)}</a> <a href="/sample">See a sample story</a></p>` +
+    guide.faq.map((f) => `<h2>${escape(f.question)}</h2><p>${escape(f.answer)}</p>`).join('') +
+    `<h2>${escape(guide.library.heading.join(' '))}</h2><ul>${guide.library.links.map(([label, url]) => `<li><a href="${escape(url)}">${escape(label)}</a></li>`).join('')}</ul>`;
+}
+
+export function guideData(guide) {
+  const data = [breadcrumb(guide, guide.heading)];
+  if (guide.faq.length) data.push({
+    '@context': 'https://schema.org', '@type': 'FAQPage',
+    mainEntity: guide.faq.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })),
+  });
+  return data;
+}
+
+export const sampleBody = () => `<p>Sample story</p><h1>Fern and the Moon Lantern</h1>${samplePages.map((p) => `<p>${escape(p.text)}</p>`).join('')}<p><a href="/app">Create your first book</a></p>`;
+
+export function sitemap() {
+  const paths = ['/', SAMPLE_META.path, ...GUIDE_PAGES.map((g) => g.path)];
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${SITE}${p}</loc></url>\n`).join('')}</urlset>\n`;
+}
+
+async function main(dist) {
+  const template = await fs.readFile(path.join(dist, 'index.html'), 'utf8');
+  // A folder with its own index.html is served before the app rewrite in vercel.json.
+  const write = async (route, html) => {
+    const file = path.join(dist, route, 'index.html');
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, html);
+  };
+  await write(SAMPLE_META.path, renderPage(template, SAMPLE_META, sampleBody(), [breadcrumb(SAMPLE_META, 'Sample story')]));
+  for (const guide of GUIDE_PAGES) await write(guide.path, renderPage(template, guide, guideBody(guide), guideData(guide)));
+  await fs.writeFile(path.join(dist, 'sitemap.xml'), sitemap());
+  console.log(`prerender: wrote ${GUIDE_PAGES.length + 1} pages and sitemap.xml`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main(path.resolve(process.argv[2] ?? 'dist'));

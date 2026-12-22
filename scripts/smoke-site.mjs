@@ -44,14 +44,17 @@ async function get(path) {
 
 // 2. Sample story page (the D1 walk's second stop).
 {
-  const { status } = await get('/sample');
+  const { status, body } = await get('/sample');
   ok(status === 200, `GET /sample -> ${status}`);
+  ok(body.includes('Fern the fox found a silver lantern'), 'sample story is readable without the app');
 }
 
-// 3. Christmas guide (the SEO page).
-{
-  const { status } = await get('/guides/personalised-christmas-book');
-  ok(status === 200, `GET /guides/personalised-christmas-book -> ${status}`);
+// 3. Guides (the search pages). Each needs its own address and words in the HTML.
+for (const slug of ['personalised-christmas-book', 'personalised-birthday-book']) {
+  const { status, body } = await get(`/guides/${slug}`);
+  ok(status === 200, `GET /guides/${slug} -> ${status}`);
+  ok(body.includes(`rel="canonical" href="https://make.thechildrenslibrary.uk/guides/${slug}"`), `${slug} has its own canonical link`);
+  ok(/<h1>/.test(body), `${slug} is readable without the app`);
 }
 
 // 4. App shell (SPA route serves the app, not a 404).

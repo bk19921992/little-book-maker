@@ -115,6 +115,14 @@ How much text a page may carry is set in one place,
 `supabase/functions/_shared/textContract.ts`, and checked against the real
 typesetter and font by the tests.
 
+### Public pages
+
+The sample story and the guides at `/guides/...` get their own HTML at build time from
+`scripts/prerender.mjs`, so search engines and link previews can read them. Their words live in
+`src/lib/publicPages.ts`. To add a guide, add it there and to `PUBLIC_PATHS` and
+`ALLOWED_CUSTOM_EVENTS` in `src/lib/analyticsPrivacy.ts`; the route and sitemap follow. The home
+page is under trial, so its content is deliberately left out (`docs/HOME_EXPERIMENT.md`).
+
 ### Tests
 
 ```sh

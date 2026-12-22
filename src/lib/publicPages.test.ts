@@ -1,0 +1,47 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { PUBLIC_PATHS, ALLOWED_CUSTOM_EVENTS } from './analyticsPrivacy.ts';
+import { GUIDE_PAGES, HOME_META, SAMPLE_META, SITE, samplePages } from './publicPages.ts';
+import { guideBody, guideData, renderPage, sampleBody, sitemap } from '../../scripts/prerender.mjs';
+
+const template = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+const pages = [HOME_META, SAMPLE_META, ...GUIDE_PAGES];
+
+test('index.html carries the home page details and one canonical link', () => {
+  assert.ok(template.includes(`<title>${HOME_META.title}</title>`));
+  assert.ok(template.includes(`content="${HOME_META.description}"`));
+  assert.equal(template.match(/rel="canonical"/g)?.length, 1);
+  assert.ok(template.includes(`<link rel="canonical" href="${SITE}/" />`));
+});
+
+test('public pages have unique details, are routed and are allowed through the analytics gate', () => {
+  const app = fs.readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+  for (const key of ['path', 'title', 'description'] as const) assert.equal(new Set(pages.map(p => p[key])).size, pages.length, key);
+  assert.deepEqual(pages.map(p => p.path).sort(), [...PUBLIC_PATHS].sort());
+  assert.deepEqual(GUIDE_PAGES.map(g => g.cta.event).sort(), [...ALLOWED_CUSTOM_EVENTS].sort());
+  assert.match(app, /GUIDE_PAGES\.map/);
+});
+
+test('each static page keeps the app scripts and shows its own words', () => {
+  for (const guide of GUIDE_PAGES) {
+    const html = renderPage(template, guide, guideBody(guide), guideData(guide));
+    assert.ok(html.includes(`<link rel="canonical" href="${SITE}${guide.path}" />`));
+    assert.equal(html.match(/<h1>/g)?.length, 1);
+    assert.ok(html.includes('src="/src/main.tsx"'));
+    for (const f of guide.faq) assert.ok(html.includes(f.question));
+  }
+  const sample = renderPage(template, SAMPLE_META, sampleBody(), []);
+  assert.equal(samplePages.length, 6);
+  assert.ok(sample.includes('Fern the fox found a silver lantern'));
+});
+
+test('text cannot break out of the page or its structured data', () => {
+  const html = renderPage(template, { ...SAMPLE_META, title: '<b>"x"' }, '', [{ name: '</script><script>alert(1)' }]);
+  assert.ok(html.includes('<title>&lt;b&gt;&quot;x&quot;</title>'));
+  assert.ok(!html.includes('</script><script>alert(1)'));
+});
+
+test('sitemap lists every public page once', () => {
+  assert.equal(sitemap().match(/<loc>/g)?.length, pages.length);
+});
