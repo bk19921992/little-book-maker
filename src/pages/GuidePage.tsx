@@ -1,45 +1,59 @@
+import { usePublicPageEntry } from '@/lib/usePublicPageEntry';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, ChevronDown, Download, ExternalLink, PencilLine } from 'lucide-react';
 import { track } from '@vercel/analytics/react';
-import type { GuidePageContent } from '@/lib/publicPages';
+import { GUIDE_PRICE, GUIDE_PRINT, type GuidePageContent } from '@/lib/publicPages';
 import { applyPageMeta } from '@/lib/pageMeta';
-import { ADDITIONAL_BOOK_POLICY, PAID_CHECKOUT_ENABLED, PAID_CHECKOUT_NOTICE, MAINTENANCE_CREDITS_PAUSED, MAINTENANCE_STATUS_SHORT } from '@/lib/pricing';
+import { PAID_CHECKOUT_ENABLED, PAID_CHECKOUT_NOTICE, MAINTENANCE_CREDITS_PAUSED, MAINTENANCE_STATUS_SHORT } from '@/lib/pricing';
 import './landing.css';
+import './public-entry.css';
 
 const STEP_ICONS = [BookOpen, PencilLine, Download];
 
 export default function GuidePage({ guide }: { guide: GuidePageContent }) {
+  usePublicPageEntry();
   useEffect(() => applyPageMeta(guide), [guide]);
 
   return (
-    <div className="sprout-landing">
+    <div className="sprout-landing public-guide">
       <a className="sprout-skip" href="#main">Skip to content</a>
       <header className="sprout-header sprout-wrap">
         <Link className="sprout-brand" to="/" aria-label="Make, by The Children's Library - home"><img src="/favicon.svg" alt="" width="28" height="28" /><span translate="no">Make</span><span className="sprout-brand-parent">The Children's Library</span></Link>
         <nav aria-label="Main navigation"><Link className="sprout-nav-link" to="/sample">See a sample</Link><Link className="sprout-nav-link" to="/app?mode=sign-in">Sign in <ArrowRight aria-hidden="true" /></Link></nav>
       </header>
       <main id="main">
-        <section className="sprout-process sprout-wrap" aria-labelledby="guide-title">
-          <div>
-            <p className="sprout-eyebrow"><BookOpen aria-hidden="true" /> {guide.eyebrow}</p>
-            <h1 id="guide-title">{guide.heading}</h1>
-            <p className="sprout-intro">{guide.intro}</p>
+        <section className="guide-intro sprout-wrap" aria-labelledby="guide-title">
+          <h1 id="guide-title" tabIndex={-1}>{guide.heading}</h1>
+          <div className="guide-art">
+            <img src={guide.art} alt="" width="600" height="450" fetchPriority="high" />
+          </div>
+          <p className="sprout-intro">{guide.intro}</p>
+          <div className="sprout-actions">
             {MAINTENANCE_CREDITS_PAUSED ? (
-              <div className="sprout-actions"><Link className="sprout-button" to="/sample">See a sample story <ArrowRight aria-hidden="true" /></Link><span className="sprout-note" role="status">{MAINTENANCE_STATUS_SHORT}</span></div>
+              <>
+                <Link className="sprout-button" to="/sample">See a sample story <ArrowRight aria-hidden="true" /></Link>
+                <span className="sprout-note" role="status">{MAINTENANCE_STATUS_SHORT}</span>
+              </>
             ) : (
               <>
-                <div className="sprout-actions"><Link className="sprout-button" to="/app" onClick={() => track(guide.cta.event)}>{guide.cta.label} <ArrowRight aria-hidden="true" /></Link><Link className="sprout-secondary" to="/sample">See a sample story</Link></div>
-                <p className="sprout-note">Your first book and PDF are free. {ADDITIONAL_BOOK_POLICY} {!PAID_CHECKOUT_ENABLED && PAID_CHECKOUT_NOTICE} Printed books are in preparation.</p>
+                <Link className="sprout-button" to="/app" onClick={() => track(guide.cta.event)}>
+                  {guide.cta.label} <ArrowRight aria-hidden="true" />
+                </Link>
+                <Link className="guide-sample" to="/sample"><BookOpen aria-hidden="true" size={18} /> See a sample story</Link>
+                <p className="sprout-note">{GUIDE_PRICE} {!PAID_CHECKOUT_ENABLED && PAID_CHECKOUT_NOTICE}</p>
               </>
             )}
           </div>
+        </section>
+        <section className="guide-steps sprout-wrap" aria-label="How it works">
           <ol className="sprout-steps">
             {guide.steps.map((step, index) => {
               const Icon = STEP_ICONS[index % STEP_ICONS.length];
               return <li key={step.title}><span className="sprout-step-number">{String(index + 1).padStart(2, '0')}</span><div><h2>{step.title}</h2><p>{step.text}</p></div><Icon aria-hidden="true" /></li>;
             })}
           </ol>
+          <p className="guide-print">{GUIDE_PRINT}</p>
         </section>
         {guide.faq.length > 0 && (
           <section className="sprout-faq sprout-wrap" aria-labelledby="guide-faq-title">

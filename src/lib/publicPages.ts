@@ -1,6 +1,6 @@
 // Words and head details for the public pages outside the homepage trial. The React pages and
 // scripts/prerender.mjs both read this file, so the static HTML and the app say the same thing.
-import { ADDITIONAL_BOOK_POLICY } from './pricing.ts';
+import { ADDITIONAL_BOOK_POLICY, PRICES } from './pricing.ts';
 
 export const SITE = 'https://make.thechildrenslibrary.uk';
 
@@ -27,8 +27,12 @@ export const samplePages = [
   'The lantern belonged to no one and everyone. From that night on, it hung by the garden gate, ready to help the next traveller.',
 ].map((text, index) => ({ page: index + 1, text }));
 
+const extraBook = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(PRICES.exportSingle / 100);
+export const GUIDE_PRICE = `First book free, including the PDF. Each extra book costs ${extraBook}, paid before generation.`;
+export const GUIDE_PRINT = 'Printed books are coming soon. For now, download the PDF to read together or print at home.';
+
 export interface GuidePageContent extends PageMeta {
-  eyebrow: string;
+  art: string;
   heading: string;
   intro: string;
   steps: { title: string; text: string }[];
@@ -42,15 +46,15 @@ export const CHRISTMAS_GUIDE: GuidePageContent = {
   path: '/guides/personalised-christmas-book',
   title: "A personalised Christmas book for children | Make, by The Children's Library",
   description: 'Make a personalised Christmas story for your child: their name, favourite toy and a Christmas adventure you choose. Review every page, then download the PDF. Your first book is free.',
-  eyebrow: 'A Christmas story with their name in it',
-  heading: 'A personalised Christmas book, made from their ideas.',
-  intro: 'Make writes and illustrates a Christmas story around your child: their name, their favourite toy, and the adventure you choose together. A moonlit trip with Father Christmas, a lost reindeer, the North Pole postal service. You review every page before anyone reads it.',
+  art: '/guides/christmas.svg',
+  heading: 'A personalised Christmas book',
+  intro: 'Who will deliver the last letter to the North Pole? Choose the cast and add a name if you like.',
   steps: [
-    { title: 'Tell us about them', text: "Pick the child's name, a favourite toy or pet, and the Christmas setting. No blank page: a few choices and the story begins." },
-    { title: 'Review and edit every page', text: 'Read the story and check the illustrations. Edit the words until it sounds like something your family would actually say.' },
-    { title: 'Read it together on Christmas Eve', text: 'Download your finished book as a PDF to read aloud or print at home. Your first book and PDF are free.' },
+    { title: 'Choose a Christmas idea', text: 'Open All setup options, then Custom story type. Try “The last letter to the North Pole”. Names are optional.' },
+    { title: 'Review and edit every page', text: 'Preview the plan before you sign in. Check the words and pictures, then edit the story together.' },
+    { title: 'Read it on Christmas Eve', text: 'Download your finished picture book as a PDF and keep it for next Christmas.' },
   ],
-  cta: { label: 'Create your Christmas book', event: 'christmas-guide-cta' },
+  cta: { label: 'Start a Christmas book', event: 'christmas-guide-cta' },
   faq: [],
   library: {
     eyebrow: 'Prefer a book that already exists?',
@@ -70,15 +74,15 @@ export const BIRTHDAY_GUIDE: GuidePageContent = {
   path: '/guides/personalised-birthday-book',
   title: "A personalised birthday book for children | Make, by The Children's Library",
   description: 'Make a birthday picture book starring your child, with their name, town and favourite toy. Check every page, then download the PDF. Your first book is free.',
-  eyebrow: 'A birthday present with their name in it',
-  heading: 'A personalised birthday book, made from what they love.',
-  intro: 'Make writes and illustrates a picture book with your child as the main character. Give it their name, a favourite toy and the town you live in, then choose the adventure. You check every page before they see it.',
+  art: '/guides/birthday.svg',
+  heading: 'A personalised birthday book',
+  intro: 'Who took the birthday cake? Add a favourite toy and let your child solve the mystery.',
   steps: [
-    { title: 'Put them in the story', text: 'Add their name, a favourite toy and colour, and a pet or a friend. Pick a reading level, from read-aloud for babies up to age 8.' },
-    { title: 'Choose the adventure', text: 'Pick the kind of story, where it happens and the picture style. Books run from 6 to 20 pages, and you can see the plan before you create an account.' },
+    { title: 'Choose a birthday idea', text: 'Open All setup options, then Custom story type. Try “The mystery of the missing birthday cake”. Names are optional.' },
+    { title: 'Meet the cast', text: 'Choose the characters, setting and picture style. Preview the plan before you sign in.' },
     { title: 'Check it, then wrap it', text: 'Edit the words, ask for a new picture if one is not right, and add a dedication. Download the PDF and print it at home.' },
   ],
-  cta: { label: 'Create your birthday book', event: 'birthday-guide-cta' },
+  cta: { label: 'Start a birthday book', event: 'birthday-guide-cta' },
   faq: [
     { question: 'How much does it cost?', answer: ADDITIONAL_BOOK_POLICY },
     { question: 'Can you print and post it?', answer: 'Not yet. Printed books are in preparation. For now you download a PDF, which you can print at home or read on a tablet.' },
