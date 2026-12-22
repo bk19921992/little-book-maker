@@ -52,7 +52,7 @@ export default function Sample() {
         </section>
         <section className="sprout-sample-edit sprout-wrap" aria-labelledby="sample-edit-title">
           <div><p className="sprout-eyebrow"><PencilLine aria-hidden="true" /> Your book is yours to shape</p><h2 id="sample-edit-title">Review every page before it becomes a keepsake.</h2></div>
-          <p>Generated stories are a starting point. You can edit the words, review the illustrations and download the finished PDF when it feels right.</p>
+          <p>Generated stories are a starting point. You can edit the words, review the illustrations and download the finished PDF when it feels right. <Link className="underline underline-offset-4 font-bold" to="/bedtime-stories">Read a bedtime story with two endings</Link></p>
         </section>
       </main>
       <footer className="sprout-footer sprout-wrap"><Link className="sprout-brand" to="/"><img src="/favicon.svg" alt="" width="28" height="28" /><span translate="no">Make</span><span className="sprout-brand-parent">The Children's Library</span></Link><p>Little books. Made for reading together.</p><Link to="/guides/personalised-birthday-book">A personalised birthday book</Link><Link to="/app">Open your books <ArrowRight aria-hidden="true" /></Link></footer>

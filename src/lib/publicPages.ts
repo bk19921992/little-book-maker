@@ -4,7 +4,24 @@ import { ADDITIONAL_BOOK_POLICY, PRICES } from './pricing.ts';
 
 export const SITE = 'https://make.thechildrenslibrary.uk';
 
-export interface PageMeta { path: string; title: string; description: string }
+export const BEDTIME_PATHS = [
+  '/bedtime-stories',
+  '/bedtime-stories/bears-paper-boat',
+  '/bedtime-stories/one-small-cloud',
+  '/bedtime-stories/the-cat-who-said-moo',
+] as const;
+
+export interface PageMeta {
+  path: string;
+  title: string;
+  description: string;
+  shareImage?: { path: string; alt: string };
+}
+
+export const DEFAULT_SHARE_IMAGE = {
+  path: '/og-image.jpg',
+  alt: 'Two picture books made with Make, beside the words: A picture book starring your child',
+};
 
 export const HOME_META: PageMeta = {
   path: '/',
