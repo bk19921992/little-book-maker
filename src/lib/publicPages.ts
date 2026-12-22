@@ -80,7 +80,7 @@ export const BIRTHDAY_GUIDE: GuidePageContent = {
   ],
   cta: { label: 'Create your birthday book', event: 'birthday-guide-cta' },
   faq: [
-    { question: 'How much does it cost?', answer: `Your first book and its PDF are free. ${ADDITIONAL_BOOK_POLICY}` },
+    { question: 'How much does it cost?', answer: ADDITIONAL_BOOK_POLICY },
     { question: 'Can you print and post it?', answer: 'Not yet. Printed books are in preparation. For now you download a PDF, which you can print at home or read on a tablet.' },
     { question: 'How long should I allow?', answer: 'Give yourself an evening for the first one. The pictures take longer than the words, and you will want time to read it through and change things.' },
     { question: 'What could the story be about?', answer: "Start with something only your family would know. The toy that goes everywhere, a grandparent's allotment, the first day at a new school, or the pet who thinks the party is for them." },
