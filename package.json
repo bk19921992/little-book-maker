@@ -11,6 +11,7 @@
     "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning \"src/**/*.test.ts\" \"supabase/functions/**/*.test.ts\"",
     "test:e2e": "playwright test -c verify/e2e/playwright.config.ts",
     "preview": "vite preview",
+    "printer:sandbox": "node --experimental-strip-types scripts/printer-sandbox.mjs",
     "smoke": "node scripts/smoke-site.mjs"
   },
   "dependencies": {
