@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PUBLIC_PATHS, ALLOWED_CUSTOM_EVENTS } from './analyticsPrivacy.ts';
 import { GUIDE_PAGES, GUIDE_PRICE, GUIDE_PRINT, HOME_META, SAMPLE_META, SITE, samplePages } from './publicPages.ts';
-import { BEDTIME_STORIES, MOON_STORY, NEXT_READS } from './bedtimeStories.ts';
+import { BEDTIME_STORIES, MOON_STORY, NEXT_READS, READING_SHEET } from './bedtimeStories.ts';
 import { bedtimeBody, guideBody, guideData, renderPage, sampleBody, sitemap } from '../../scripts/prerender.mjs';
 
 const template = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
@@ -40,6 +40,14 @@ test('each static page keeps the app scripts and shows its own words', () => {
   const sample = renderPage(template, SAMPLE_META, sampleBody(), []);
   assert.equal(samplePages.length, 6);
   assert.ok(sample.includes('Fern the fox found a silver lantern'));
+  assert.match(sample, /ready to help the next traveller\.[\s\S]*Make it a gift/);
+  for (const [occasion, clue] of [['birthday', 'trail of icing'], ['Christmas', 'North Pole']]) {
+    const href = `href="/guides/personalised-${occasion.toLowerCase()}-book"`;
+    assert.equal(sample.split(href).length - 1, 1);
+    assert.ok(sample.includes(`${href}>Plan a personalised ${occasion} book</a>`));
+    assert.ok(sample.includes(clue));
+  }
+  assert.equal(sample.match(/href="\/bedtime-stories"/g)?.length, 1);
 });
 
 test('text cannot break out of the page or its structured data', () => {
@@ -67,6 +75,23 @@ test('the public stories are readable and linked before JavaScript runs', () => 
   }
   const opening = renderPage(template, MOON_STORY, bedtimeBody(MOON_STORY), []);
   assert.equal(opening.match(/bedtime-share.jpg/g)?.length, 2);
+  assert.ok(opening.includes(`href="${READING_SHEET.path}" download`));
+  assert.ok(fs.existsSync(new URL(`../../public${READING_SHEET.path}`, import.meta.url)));
   for (const next of NEXT_READS) assert.ok(opening.includes(`href="${next.path}"`));
   for (const html of [sampleBody(), ...GUIDE_PAGES.map(guideBody)]) assert.ok(html.includes(`href="${MOON_STORY.path}"`));
+});
+
+test('each free story has its own share image in both social tags', () => {
+  const images = new Set<string>();
+  for (const story of BEDTIME_STORIES) {
+    const { shareImage } = story;
+    assert.ok(shareImage?.alt.includes(story.name));
+    assert.ok(fs.existsSync(new URL(`../../public${shareImage.path}`, import.meta.url)));
+    const html = renderPage(template, story, bedtimeBody(story), []);
+    assert.ok(html.includes(`property="og:image" content="${SITE}${shareImage.path}"`));
+    assert.ok(html.includes(`name="twitter:image" content="${SITE}${shareImage.path}"`));
+    assert.ok(html.includes(`property="og:image:alt" content="${shareImage.alt}"`));
+    images.add(shareImage.path);
+  }
+  assert.equal(images.size, BEDTIME_STORIES.length);
 });

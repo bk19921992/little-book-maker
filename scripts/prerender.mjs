@@ -2,11 +2,11 @@
 // and link previews see the right title, address and words without running the app. React
 // replaces the #root content when it loads. The home page body is left alone: it is under
 // trial (docs/HOME_EXPERIMENT.md) and draws one of four designs in the browser.
-import { BEDTIME_STORIES, MOON_STORY, NEXT_READS } from '../src/lib/bedtimeStories.ts';
+import { BEDTIME_STORIES, MOON_STORY, NEXT_READS, READING_SHEET } from '../src/lib/bedtimeStories.ts';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GUIDE_PAGES, GUIDE_PRICE, GUIDE_PRINT, SAMPLE_META, SITE, samplePages } from '../src/lib/publicPages.ts';
+import { GUIDE_PAGES, GUIDE_PRICE, GUIDE_PRINT, SAMPLE_GIFTS, SAMPLE_META, SITE, samplePages } from '../src/lib/publicPages.ts';
 
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -53,7 +53,8 @@ export function bedtimeBody(story) {
     `<h2>${escape(story.question)}</h2>` +
     story.choices.map(([label, ending]) => `<details><summary>${escape(label)}</summary><p>${escape(ending)}</p></details>`).join('') +
     `<p><a href="/app">Start a picture book</a></p><p>${escape(GUIDE_PRICE)}</p>` +
-    (next ? `<h2>What would you like next time?</h2><p>Choose another free story. We use page visit totals to help decide what to write next.</p><ul>${next}</ul>` : bedtimeLink);
+    (next ? `<h2>What would you like next time?</h2><p>Choose another free story. We use page visit totals to help decide what to write next.</p><ul>${next}</ul>` +
+      `<p>Keep all four story links on one page. Tap a title or scan a code at bedtime.</p><a href="${READING_SHEET.path}" download>${escape(READING_SHEET.label)}</a>` : bedtimeLink);
 }
 
 export function guideBody(guide) {
@@ -75,7 +76,18 @@ export function guideData(guide) {
   return data;
 }
 
-export const sampleBody = () => `<p>Sample story</p><h1>Fern and the Moon Lantern</h1>${samplePages.map((p) => `<p>${escape(p.text)}</p>`).join('')}<p><a href="/app">Create your first book</a></p>${bedtimeLink}`;
+export function sampleBody() {
+  const gifts = SAMPLE_GIFTS.ideas.map(({ guide, label, prompt }) =>
+    `<li><div class="flex items-center gap-4"><img class="rounded-lg" src="${guide.art}" width="72" height="54" loading="lazy" alt="" />` +
+    `<a class="inline-flex min-h-11 items-center underline underline-offset-4 font-bold" href="${guide.path}">${escape(label)}</a></div>` +
+    `<p>${escape(prompt)}</p></li>`
+  ).join('');
+  return `<p>Sample story</p><h1>Fern and the Moon Lantern</h1>` +
+    samplePages.map(p => `<p>${escape(p.text)}</p>`).join('') +
+    `<nav class="mt-4" aria-labelledby="sample-gifts-title"><h2 id="sample-gifts-title">${escape(SAMPLE_GIFTS.heading)}</h2>` +
+    `<ul class="grid gap-6 mt-4">${gifts}</ul></nav>` +
+    `<p class="mt-4"><a href="/app">Create your first book</a></p>` + bedtimeLink;
+}
 
 export function sitemap() {
   const paths = ['/', SAMPLE_META.path, ...[...GUIDE_PAGES, ...BEDTIME_STORIES].map(page => page.path)];

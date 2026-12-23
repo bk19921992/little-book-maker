@@ -40,7 +40,10 @@ for (const [width, height] of [[320, 568], [375, 667], [650, 800], [1280, 900]])
   test(`public links open at the heading with reachable actions at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/sample');
-    await follow(page.locator('.sprout-footer a[href*=birthday]'));
+    await follow(page.getByRole('link', { name: 'Plan a personalised Christmas book' }));
+    await checkGuide(page, 'Christmas');
+    await follow(page.locator('.guide-sample'));
+    await follow(page.getByRole('link', { name: 'Plan a personalised birthday book' }));
     await checkGuide(page, 'birthday');
     await follow(page.locator('.sprout-footer .sprout-brand'));
     await expect(page.locator('.beginnings main h1')).toBeVisible();

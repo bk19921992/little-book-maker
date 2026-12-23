@@ -34,10 +34,11 @@ for (const [width, height] of [[320, 568], [375, 667], [650, 800], [1280, 900]])
     await expect(page.locator('.bt-next')).toBeHidden();
     await expect(page.locator('.bt-create')).toBeHidden();
     await page.emulateMedia({ media: 'screen' });
-    for (const [name, expected] of [['Keep it cosy', 'Bear’s Paper Boat'], ['Make it shorter', 'One Small Cloud'], ['More giggles', 'The Cat Who Said Moo']]) {
+    await expect(page.getByRole('link', { name: /four-night reading sheet/ })).toHaveAttribute('href', '/guides/four-nights-four-stories.pdf');
+    for (const [name, expected, art] of [['Keep it cosy', 'Bear’s Paper Boat', 'boat'], ['Make it shorter', 'One Small Cloud', 'cloud'], ['More giggles', 'The Cat Who Said Moo', 'cat']]) {
       await page.getByRole('link', { name: new RegExp(name) }).click();
       await expect(title).toHaveText(expected);
-      await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /og-image.jpg$/);
+      await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', `https://make.thechildrenslibrary.uk/guides/bedtime-${art}.jpg`);
       await expect(read).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       await page.getByRole('link', { name: 'Read The Moon’s Missing Yawn' }).click();
@@ -61,4 +62,50 @@ test('copy shares only the public story and has a manual fallback', async ({ pag
   await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: undefined }); });
   await page.getByRole('button', { name: 'Copy story link' }).click();
   await expect(page.getByRole('link', { name: url })).toHaveAttribute('href', url);
+});
+
+test('the share sheet opens only on request and only for the published story', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', {
+      value: async (payload: ShareData) => { Reflect.set(window, 'sharedStory', payload); },
+    });
+  });
+  for (const path of ['/bedtime-stories', '/bedtime-stories/bears-paper-boat', '/bedtime-stories/one-small-cloud', '/bedtime-stories/the-cat-who-said-moo']) {
+    await page.goto(path + '?example=synthetic#unshared');
+    const button = page.getByRole('button', { name: 'Share story' });
+    await expect(button).toBeVisible();
+    expect(await page.evaluate(() => Reflect.has(window, 'sharedStory'))).toBe(false);
+    await page.locator('summary').first().click();
+    await button.press('Enter');
+    expect(await page.evaluate(() => Reflect.get(window, 'sharedStory'))).toEqual({
+      title: await page.locator('#bt-title').textContent(),
+      text: 'A free bedtime story with two endings. Which would you choose?',
+      url: 'https://make.thechildrenslibrary.uk' + path,
+    });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await page.emulateMedia({ media: 'print' });
+    await expect(button).toBeHidden();
+    await page.emulateMedia({ media: 'screen' });
+  }
+});
+
+test('cancelling share is silent and a blocked share offers the public URL', async ({ page }) => {
+  await page.addInitScript(() => {
+    let attempts = 0;
+    Object.defineProperty(navigator, 'share', {
+      value: async () => { throw new DOMException('Synthetic', ++attempts === 1 ? 'AbortError' : 'NotAllowedError'); },
+    });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async () => { Reflect.set(window, 'clipboardTouched', true); } },
+    });
+  });
+  await page.goto('/bedtime-stories?example=synthetic');
+  const button = page.getByRole('button', { name: 'Share story' });
+  await button.click();
+  await expect(page.getByRole('status')).toBeEmpty();
+  await button.click();
+  const url = 'https://make.thechildrenslibrary.uk/bedtime-stories';
+  await expect(page.getByRole('link', { name: url })).toHaveAttribute('href', url);
+  expect(await page.evaluate(() => Reflect.has(window, 'clipboardTouched'))).toBe(false);
 });

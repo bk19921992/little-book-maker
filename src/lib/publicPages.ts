@@ -120,4 +120,20 @@ export const BIRTHDAY_GUIDE: GuidePageContent = {
   footerLink: ["Book picks by age at The Children's Library", 'https://thechildrenslibrary.uk/'],
 };
 
+export const SAMPLE_GIFTS = {
+  heading: 'Make it a gift',
+  ideas: [
+    {
+      guide: BIRTHDAY_GUIDE,
+      label: 'Plan a personalised birthday book',
+      prompt: 'A trail of icing leads to the toy box. Which toy will help your child find the cake?',
+    },
+    {
+      guide: CHRISTMAS_GUIDE,
+      label: 'Plan a personalised Christmas book',
+      prompt: 'The last post has gone. How will your child get one more letter to the North Pole?',
+    },
+  ],
+};
+
 export const GUIDE_PAGES = [CHRISTMAS_GUIDE, BIRTHDAY_GUIDE];

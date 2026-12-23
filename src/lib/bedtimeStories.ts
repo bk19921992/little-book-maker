@@ -11,6 +11,11 @@ export interface BedtimeStory extends PageMeta {
   preference?: string;
 }
 
+export const READING_SHEET = {
+  path: '/guides/four-nights-four-stories.pdf',
+  label: 'Download the four-night reading sheet (PDF)',
+};
+
 export const MOON_STORY: BedtimeStory = {
   path: BEDTIME_PATHS[0],
   name: 'The Moon’s Missing Yawn',
@@ -39,6 +44,7 @@ export const MOON_STORY: BedtimeStory = {
 export const NEXT_READS: BedtimeStory[] = [
   {
     path: BEDTIME_PATHS[1],
+    shareImage: { path: '/guides/bedtime-boat.jpg', alt: 'Bear’s Paper Boat, a free bedtime story about a bear sailing under a crescent moon.' },
     preference: 'Keep it cosy',
     name: 'Bear’s Paper Boat',
     title: 'Bear’s Paper Boat | A gentle bedtime story to read aloud',
@@ -60,6 +66,7 @@ export const NEXT_READS: BedtimeStory[] = [
   },
   {
     path: BEDTIME_PATHS[2],
+    shareImage: { path: '/guides/bedtime-cloud.jpg', alt: 'One Small Cloud, a free bedtime story about a rabbit in a hot-air balloon.' },
     preference: 'Make it shorter',
     name: 'One Small Cloud',
     title: 'One Small Cloud | A very short bedtime story for children',
@@ -79,6 +86,7 @@ export const NEXT_READS: BedtimeStory[] = [
   },
   {
     path: BEDTIME_PATHS[3],
+    shareImage: { path: '/guides/bedtime-cat.jpg', alt: 'The Cat Who Said Moo, a free bedtime story about a black cat at sunset.' },
     preference: 'More giggles',
     name: 'The Cat Who Said Moo',
     title: 'The Cat Who Said Moo | A funny read-aloud bedtime story',
