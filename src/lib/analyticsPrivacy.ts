@@ -8,7 +8,21 @@ export const PUBLIC_PATHS = ['/', '/sample', '/guides/personalised-christmas-boo
 // fired on a public page. Everything else custom is dropped.
 export const ALLOWED_CUSTOM_EVENTS = ['christmas-guide-cta', 'birthday-guide-cta'] as const;
 type Event={type:string;url:string;name?:string};
-const publicPage=(raw:string):boolean=>{try{const u=new URL(raw);return u.origin===ANALYTICS_ORIGIN&&(PUBLIC_PATHS as readonly string[]).includes(u.pathname)&&!rootAuthDestination(u.pathname,u.search,u.hash)}catch{return false}};
+// Match chooseHome's first decoded value before we discard the query.
+// WebDriver checks and forced entry pages should never load the analytics client.
+export function skipAnalytics(url: URL, webdriver = false): boolean {
+  return webdriver || ((url.pathname === '/' || url.pathname === '/app') &&
+    /^[A-D]$/.test(url.searchParams.get('home') ?? ''));
+}
+function publicPage(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return url.origin === ANALYTICS_ORIGIN && (PUBLIC_PATHS as readonly string[]).includes(url.pathname) &&
+      !skipAnalytics(url) && !rootAuthDestination(url.pathname, url.search, url.hash);
+  } catch {
+    return false;
+  }
+}
 // Vercel appends document.referrer AFTER beforeSend. The supported safe
 // fallback is to DROP events with external/malformed referrers, not pretend
 // returning a stripped object can redact them. This deliberately undercounts
