@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, BookOpen, Check, Copy, Moon, Printer } from 'lucide-react';
+import { ArrowDown, ArrowRight, BookOpen, Check, Copy, Download, Moon, Printer, Share2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { BEDTIME_STORIES, MOON_STORY, NEXT_READS } from '@/lib/bedtimeStories';
+import { BEDTIME_STORIES, MOON_STORY, NEXT_READS, READING_SHEET } from '@/lib/bedtimeStories';
 import { GUIDE_PRICE, SITE } from '@/lib/publicPages';
 import { applyPageMeta } from '@/lib/pageMeta';
 import { MAINTENANCE_CREDITS_PAUSED } from '@/lib/pricing';
@@ -12,18 +12,34 @@ export default function Bedtime({ path }: { path: string }) {
   const story = BEDTIME_STORIES.find(page => page.path === path)!;
   const mainStory = story === MOON_STORY;
   const storyLink = SITE + story.path;
-  const [copy, setCopy] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const [notice, setNotice] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const canShare = typeof navigator.share === 'function';
   const start = useRef<HTMLParagraphElement>(null);
   usePublicPageEntry();
   useEffect(() => applyPageMeta(story), [story]);
+
+  async function shareStory() {
+    setNotice('idle');
+    try {
+      // The OS handles delivery. Never include the current URL, draft or selected ending.
+      await navigator.share({
+        title: story.name,
+        text: 'A free bedtime story with two endings. Which would you choose?',
+        url: storyLink,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
+      setNotice('manual');
+    }
+  }
 
   async function copyLink() {
     try {
       // Copy only the published story. Never copy a visitor's URL or book.
       await navigator.clipboard.writeText(storyLink);
-      setCopy('copied');
+      setNotice('copied');
     } catch {
-      setCopy('manual');
+      setNotice('manual');
     }
   }
 
@@ -63,16 +79,21 @@ export default function Bedtime({ path }: { path: string }) {
                 <div key={label}><strong>{label}</strong><p>{ending}</p></div>
               ))}
             </div>
-            <div className="bt-tools">
+            <div className="bt-tools" role="group" aria-label="Share or print this story">
+              {canShare && (
+                <button type="button" className="bt-share" onClick={shareStory}>
+                  <Share2 aria-hidden size={17} /> Share story
+                </button>
+              )}
               <button type="button" onClick={copyLink}>
-                {copy === 'copied' ? <Check aria-hidden size={17} /> : <Copy aria-hidden size={17} />}
+                {notice === 'copied' ? <Check aria-hidden size={17} /> : <Copy aria-hidden size={17} />}
                 Copy story link
               </button>
               <button type="button" onClick={() => window.print()}><Printer aria-hidden size={17} /> Print story</button>
             </div>
-            <div role="status">
-              {copy === 'copied' && 'Link copied'}
-              {copy === 'manual' && <p className="bt-manual">Copy this public link <a href={storyLink}>{storyLink}</a></p>}
+            <div role="status" aria-atomic="true">
+              {notice === 'copied' && 'Link copied'}
+              {notice === 'manual' && <p className="bt-manual">Copy this public link <a href={storyLink}>{storyLink}</a></p>}
             </div>
           </div>
           <div className="bt-print">
@@ -102,6 +123,10 @@ export default function Bedtime({ path }: { path: string }) {
                 </a>
               </li>
             ))}</ul>
+            <div className="bt-sheet">
+              <p>Keep all four story links on one page. Tap a title or scan a code at bedtime.</p>
+              <a href={READING_SHEET.path} download><Download size={18} aria-hidden />{READING_SHEET.label}</a>
+            </div>
           </section>
         ) : (
           <div className="bt-next"><Link to={MOON_STORY.path}>Read {MOON_STORY.name} <ArrowRight aria-hidden size={18} /></Link></div>

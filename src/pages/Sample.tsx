@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, PencilLine } from 'lucide-react';
 import hero from '@/assets/storybook-hero.jpg';
 import { StoryReader } from '@/components/StoryReader';
-import { SAMPLE_META, samplePages } from '@/lib/publicPages';
+import { SAMPLE_GIFTS, SAMPLE_META, samplePages } from '@/lib/publicPages';
 import { applyPageMeta } from '@/lib/pageMeta';
 import { MAINTENANCE_CREDITS_PAUSED, MAINTENANCE_STATUS_SHORT } from '@/lib/pricing';
 import './landing.css';
@@ -50,12 +50,25 @@ export default function Sample() {
             </article>
           ))}
         </section>
+        <nav className="sample-gifts sprout-wrap" aria-labelledby="sample-gifts-title">
+          <h2 id="sample-gifts-title">{SAMPLE_GIFTS.heading}</h2>
+          <ul>
+            {SAMPLE_GIFTS.ideas.map(({ guide, label, prompt }) => (
+              <li key={guide.path}>
+                <img src={guide.art} width="96" height="72" loading="lazy" alt="" />
+                <Link to={guide.path}>{label}<ArrowRight size={18} aria-hidden="true" /></Link>
+                <p>{prompt}</p>
+              </li>
+            ))}
+          </ul>
+        </nav>
         <section className="sprout-sample-edit sprout-wrap" aria-labelledby="sample-edit-title">
           <div><p className="sprout-eyebrow"><PencilLine aria-hidden="true" /> Your book is yours to shape</p><h2 id="sample-edit-title">Review every page before it becomes a keepsake.</h2></div>
-          <p>Generated stories are a starting point. You can edit the words, review the illustrations and download the finished PDF when it feels right. <Link className="underline underline-offset-4 font-bold" to="/bedtime-stories">Read a bedtime story with two endings</Link></p>
+          <p>Generated stories are a starting point. You can edit the words, review the illustrations and download the finished PDF when it feels right.</p>
+          <Link className="inline-flex min-h-11 items-center underline underline-offset-4 font-bold" to="/bedtime-stories">Read a bedtime story with two endings</Link>
         </section>
       </main>
-      <footer className="sprout-footer sprout-wrap"><Link className="sprout-brand" to="/"><img src="/favicon.svg" alt="" width="28" height="28" /><span translate="no">Make</span><span className="sprout-brand-parent">The Children's Library</span></Link><p>Little books. Made for reading together.</p><Link to="/guides/personalised-birthday-book">A personalised birthday book</Link><Link to="/app">Open your books <ArrowRight aria-hidden="true" /></Link></footer>
+      <footer className="sprout-footer sprout-wrap"><Link className="sprout-brand" to="/"><img src="/favicon.svg" alt="" width="28" height="28" /><span translate="no">Make</span><span className="sprout-brand-parent">The Children's Library</span></Link><p>Little books. Made for reading together.</p><Link to="/app">Open your books <ArrowRight aria-hidden="true" /></Link></footer>
     </div>
   );
 }
