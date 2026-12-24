@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {createRoot} from 'react-dom/client'
-import {ArrowLeft,ArrowRight,BookOpen,BookHeart,ChevronDown,ChevronLeft,ChevronRight,Check,Download,FileText,LibraryBig,LockKeyhole,PenLine,Printer,RefreshCw,Save,Share2,Trash2,X,Type,ExternalLink} from 'lucide-react'
-import {stories,blank,defaultMessage,heroName,bookTitle,words,limits,artUrl,validBook,type Book} from './books'
+import {ArrowLeft,ArrowRight,BookOpen,BookHeart,ChevronDown,ChevronLeft,ChevronRight,Check,Download,FileText,LibraryBig,LockKeyhole,PenLine,Printer,RefreshCw,Save,Share2,Upload,Trash2,X,Type,ExternalLink} from 'lucide-react'
+import {stories,blank,defaultMessage,backup,restore,heroName,bookTitle,words,limits,artUrl,validBook,type Book} from './books'
 import './style.css'
 
 const shelfKey='thimblemoon.books.v1'
@@ -49,6 +49,15 @@ function Reader({b,close,start=0}:{b:Book;close:()=>void;start?:number}){
    <button className="btn small" onClick={()=>turn((i+1)%8)}>{i===7?'Read again':'Next page'} <ArrowRight/></button>
   </div>
  </Modal>
+}
+
+function downloadBook(book:Book){
+ const url=URL.createObjectURL(new Blob([backup(book)],{type:'application/json'}))
+ const link=document.createElement('a')
+ link.href=url
+ link.download='Thimblemoon-'+stories[book.theme].id+'.json'
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 
 function Print({book,read}:{book:Book;read:()=>void}){
@@ -108,6 +117,10 @@ function Print({book,read}:{book:Book;read:()=>void}){
     <iframe id="proof" title="Printable PDF" className="printframe" src={file}/>
     <small>If your device doesn’t show a print dialogue, open the PDF and choose Print.</small>
    </div>}
+   <details className="backup"><summary>Keep an editable copy <ChevronDown/></summary>
+    <p>This file includes names and personal messages. Store it somewhere private. To continue on another device, choose My bookshelf and import the file.</p>
+    <button className="linebtn" onClick={()=>downloadBook(book)}><Download/> Download editable book</button>
+   </details>
    {error&&<p role="alert">{error}</p>}
    {sales&&<section className="checkout">
     <h3>{sandbox?'Test checkout · No real orders':'Order a printed book'}</h3>
@@ -124,8 +137,10 @@ const steps=['Story','Personalise','Edit pages','Print & PDF']
 function App(){
  const [b,set]=useState(()=>blank()),[step,go]=useState(-1),[dialog,open]=useState(''),[books,list]=useState(readShelf)
  const [page,turn]=useState(0),[alert,warn]=useState(''),[pending,choose]=useState<number|null>(null)
+ const [importError,showError]=useState('')
+ const filePicker=useRef<HTMLInputElement>(null)
  const [returnTo,remember]=useState<Book|null>(null)
- const close=()=>{open('');choose(null)}
+ const close=()=>{open('');choose(null);showError('')}
  const story=stories[b.theme], hasChanges=Object.keys(b.edits).length>0
  const saved=books.find(v=>v.id===b.id)
  const dirty=step>=0&&!!(b.name.trim()||hasChanges||b.title||b.place||b.from||b.message!==defaultMessage)&&JSON.stringify(saved)!==JSON.stringify(b)
@@ -140,6 +155,15 @@ function App(){
  function leave(to:Book|null=null){
    if(dirty){remember(to);open('leave');return}
    set(to||blank());turn(0);move(to?1:-1)
+ }
+ async function loadBackup(file?:File){
+   if(!file)return
+   try{
+     if(file.size>24000)throw Error()
+     const restored=restore(await file.text())
+     showError('')
+     leave(restored)
+   }catch{showError('Choose an editable Thimblemoon JSON file. PDFs can be read and printed but cannot be imported.')}
  }
  function begin(theme:number){set({...blank(theme),name:b.name.trim()});turn(0);move(0)}
  function swap(theme:number){
@@ -219,7 +243,7 @@ function App(){
  {[
   ['How much does a book cost?','Reading, personalising and downloading your PDF are free. You pay your chosen printer directly for any physical copies.'],
   ['How do I print a copy?','In Print & PDF, choose Prepare to print. Open the PDF and choose Print. Fit the pages to A4 at home or ask your print shop for 210 mm square pages. The first and last pages are the front and back covers. Check a proof with your printer before ordering.'],
-  ['Where are my books saved?','Only books you explicitly save appear on this browser’s bookshelf. Anyone sharing this browser can see them. Download a copy before clearing your browser data or switching devices.'],
+  ['Where are my books saved?','Only books you explicitly save appear on this browser’s bookshelf. Anyone sharing this browser can see them. In Print & PDF, download an editable copy to continue on another device. Open My bookshelf and import it there.'],
   ['Can I change the story?','Yes. Personalise the name and place first, then rewrite any of the eight scenes. You can restore the original words one scene at a time.']
  ].map(([q,a])=><details key={q}><summary>{q}<ChevronDown/></summary><p>{a}</p></details>)}
  </section></main>:<main className="studio wrap">
@@ -237,7 +261,7 @@ function App(){
     <section><p className="kicker">{story.tag}</p><h1>Make it theirs</h1>
     {field('name','Child’s first name or nickname','First name')}
     {field('place','A favourite place (optional)',story.place)}
-    <p className="example">“{words(b,b.theme===2?2:0).split('. ').slice(0,2).join('. ')}…”</p>
+    <p className="example">“{words(b,[1,0,2][b.theme]).split('. ').slice(0,2).join('. ')}…”</p>
     {field('title','Book title (optional)',bookTitle({...b,title:''}))}
     {field('message','Your dedication','A message for your reader')}
     {field('from','Signed by (optional)','With love, Grandma')}
@@ -261,6 +285,9 @@ function App(){
  <footer><div className="wrap between"><Brand home={()=>leave()}/><div><button onClick={()=>open('help')}>Help & privacy</button><button onClick={()=>open('terms')}>Terms</button></div></div></footer>
  {(dialog==='read'||dialog.startsWith('sample'))&&<Reader b={dialog==='read'?b:{...blank(Number(dialog.slice(-1))),name:b.name}} close={close} start={step===2?page:0}/>}
  {dialog==='shelf'&&<Modal title="My bookshelf" close={close}><h2>My bookshelf</h2><p>Saved in this browser only. Download a PDF to keep a permanent copy.</p>
+ <input ref={filePicker} type="file" hidden aria-label="Editable book file" accept="application/json,.json" onChange={e=>{void loadBackup(e.target.files?.[0]);e.target.value=''}}/>
+ <button className="plain" onClick={()=>filePicker.current?.click()}><Upload/>Import editable book</button>
+ {importError&&<p role="alert">{importError}</p>}
  {books.length===0&&<p>No saved books yet. Use Save while making a book to keep it here.</p>}
  {books.map(item=><div className="saved" key={item.id}>
   <button onClick={()=>leave(item)}><img src={artUrl(item)} alt=""/>{bookTitle(item)}</button>

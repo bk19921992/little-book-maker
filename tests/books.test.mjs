@@ -30,3 +30,16 @@ test('reject missing glyphs and long runs without clipping',async()=>{
  await assert.rejects(makePDF({...b,name:'Mae 🦊'},local),/cannot display/)
  await assert.rejects(makePDF({...b,edits:{0:'x'.repeat(300)}},local),/too long/)
 })
+import {backup,restore} from '../src/books.ts'
+test('portable backup restores text, creates a new identity and ignores unrelated fields',()=>{
+ const book={...blank(1),name:'Renée',edits:{3:'A little more time.'}}
+ const raw=backup(book)
+ assert.equal(raw.includes(book.id),false)
+ const copy=restore(raw)
+ assert.notEqual(copy.id,book.id)
+ assert.deepEqual({...copy,id:book.id},book)
+ assert.throws(()=>restore('not a book'))
+ for(const patch of [{theme:8},{edits:{100:'x'}},{format:'unknown'},{name:42},{name:'  '},{edits:{1:'a'.repeat(500)}}]){
+   assert.throws(()=>restore(JSON.stringify({...JSON.parse(raw),...patch})))
+ }
+})

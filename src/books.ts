@@ -63,9 +63,24 @@ export function words(b:Book,i:number){
 export const artUrl=(b:Book,i=-1)=>'/art/'+(i<0?(b.theme===0?'fox':stories[b.theme].id+'0'):stories[b.theme].art[i])+'.jpg'
 export const limits={name:24,place:36,title:55,message:245,from:42,page:320}
 export function validBook(b:Book):boolean{
- if(!b || typeof b!=='object'|| !Number.isInteger(b.theme)||!stories[b.theme]||typeof b.id!=='string'||!b.name?.trim?.()||!b.edits||typeof b.edits!=='object'||Array.isArray(b.edits)) return false
+ if(!b || typeof b!=='object'|| !Number.isInteger(b.theme)||!stories[b.theme]||typeof b.id!=='string'||typeof b.name!=='string'||!b.name.trim()||!b.edits||typeof b.edits!=='object'||Array.isArray(b.edits)) return false
  for(const key of ['name','place','title','message','from'] as const){
    if(typeof b[key]!=='string'||b[key].length>limits[key]) return false
  }
  return Object.entries(b.edits).every(([i,t])=>/^[0-7]$/.test(i)&&typeof t==='string'&&t.length<=limits.page&&t.trim())
+}
+
+// A backup contains only the adult's text and the ID of a built-in story.
+// Imported books always get a fresh ID so they cannot overwrite local edits.
+export function backup(book:Book){
+ if(!validBook(book)) throw Error('Incomplete book')
+ const {theme,name,place,message,from,edits,title}=book
+ return JSON.stringify({format:'thimblemoon/1',theme,name,place,message,from,edits,title})
+}
+export function restore(raw:string):Book{
+ if(raw.length>24000)throw Error('Oversized book')
+ const {format,theme,name,place,message,from,edits,title}=JSON.parse(raw)
+ const b={id:crypto.randomUUID(),theme,name,place,message,from,edits,title}
+ if(format!=='thimblemoon/1'||!validBook(b)) throw Error('Invalid book')
+ return b
 }

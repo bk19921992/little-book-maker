@@ -222,3 +222,8 @@ body:has(dialog[open]){overflow:hidden}
  .btn.small{padding-inline:10px}.editgrid .linebtn{font-size:.76rem}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
+.backup{font-size:.94rem}
+.backup p{font-size:.9rem}
+.backup button{margin-top:9px;color:var(--rust)}
+.saved button:first-child{min-width:0;flex:1}
+.saved img{flex-shrink:0}
