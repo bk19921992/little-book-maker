@@ -1,6 +1,7 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
+import {readFile} from 'node:fs/promises'
 const base=process.env.BASE||'http://127.0.0.1:4176'
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium'})
 try{
@@ -62,6 +63,33 @@ try{
     const cols=image.trim().split(/\s+/)
     assert.ok(Number(cols[12])>=150 && Number(cols[13])>=150)
   }
+  const readingURL=await page.locator('#proof').getAttribute('src')
+  await page.getByRole('radio',{name:/Folded booklet/}).check()
+  assert.equal(await page.locator('#proof').count(),0)
+  const booklet=page.waitForEvent('download',{timeout:45000})
+  await click('Download free PDF')
+  const folded=await booklet
+  assert.match(folded.suggestedFilename(),/-A4-booklet\.pdf$/)
+  const sheets='/tmp/folded-'+width+'.pdf'
+  await folded.saveAs(sheets)
+  assert.match(execFileSync('pdfinfo',[sheets]).toString(),/Pages:\s+12[\s\S]*\(A4\)/)
+  const sides=execFileSync('pdftotext',['-raw',sheets,'-']).toString().split('\f').map(side=>side.replace(/\s+/g,' '))
+  assert.match(sides[0],/Made for Rosie.*Rosie and the.*Sheet 1 of 6 \/ outside/)
+  assert.match(sides[2],/For all the rainy days\./)
+  assert.match(sides[4],/Rosie set off with the brightest lantern\./)
+  assert.match(sides[11],/Sheet 6 of 6 \/ inside/)
+  await page.getByText('short edge',{exact:true}).waitFor()
+  const foldedURL=await page.locator('#proof').getAttribute('src')
+  assert.notEqual(foldedURL,readingURL)
+  assert.equal(await page.getByRole('link',{name:'Open PDF'}).getAttribute('href'),foldedURL)
+  await check('booklet')
+  await page.getByRole('radio',{name:/Square book/}).check()
+  assert.equal(await page.locator('#proof').count(),0)
+  const reset=page.waitForEvent('download')
+  await click('Download free PDF')
+  const square=await reset
+  assert.doesNotMatch(square.suggestedFilename(),/booklet/)
+  assert.ok((await readFile(await square.path())).equals(await readFile(dest)))
   await page.getByText('Keep an editable copy').click()
   const backup=page.waitForEvent('download')
   await click('Download editable book')
@@ -85,7 +113,7 @@ try{
   assert.equal(await page.inputValue('textarea'),'Rosie set off with the brightest lantern.')
   assert.deepEqual(errors,[])
   assert.deepEqual(requests,[])
-  console.log('PASS',base,width,'create, edit, read, save, print PDF, reload and remove')
+  console.log('PASS',base,width,'create, edit, read, save, print square and booklet, switch formats, reload, remove and import')
   await page.close()
  }
 }finally{await browser.close()}

@@ -62,14 +62,20 @@ function downloadBook(book:Book){
 
 function Print({book,read}:{book:Book;read:()=>void}){
  const [busy,setBusy]=useState(''),[error,setError]=useState(''),[file,setFile]=useState(''),[sales,shop]=useState(false),[sandbox,testShop]=useState(false),[consent,agree]=useState(false)
+ const [folded,setFolded]=useState(false)
+ const filename='Thimblemoon-'+stories[book.theme].id+(folded?'-A4-booklet':'')+'.pdf'
  const blob=useRef<Blob|null>(null)
+ const square=useRef<Uint8Array|null>(null)
+ function chooseFormat(booklet:boolean){
+   setFolded(booklet);setError('');agree(false);setFile('');blob.current=null
+ }
  useEffect(()=>{let here=true;fetch('/api/checkout').then(r=>r.ok?r.json():null).then(v=>{if(here){shop(v?.enabled===true);testShop(v?.sandbox===true)}}).catch(()=>{});return()=>{here=false}},[])
  useEffect(()=>()=>{if(file)URL.revokeObjectURL(file)},[file])
  async function output(action:string){
    setBusy(action);setError('')
    try{
     if(action==='order'){
-      if(!consent)return
+      if(!consent||folded||!file)return
       const r=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({book,consent})})
       if(!r.ok)throw Error('Checkout is unavailable. No payment was taken. Your PDF is still available.')
       const {url}=await r.json()
@@ -78,18 +84,19 @@ function Print({book,read}:{book:Book;read:()=>void}){
     }
     let url=file
     if(!url){
-      const {makePDF}=await import('./pdf')
-      const bytes=await makePDF(book)
+      const {makePDF,makeBooklet}=await import('./pdf')
+      square.current??=await makePDF(book)
+      const bytes=folded?await makeBooklet(square.current):square.current
       blob.current=new Blob([new Uint8Array(bytes)],{type:'application/pdf'})
       url=URL.createObjectURL(blob.current)
       setFile(url)
     }
     if(action==='download'){
       const anchor=document.createElement('a')
-      anchor.href=url;anchor.download='Thimblemoon-'+stories[book.theme].id+'.pdf';anchor.click()
+      anchor.href=url;anchor.download=filename;anchor.click()
     }
     if(action==='share'){
-     const files=[new File([blob.current!],'Thimblemoon.pdf',{type:'application/pdf'})]
+     const files=[new File([blob.current!],filename,{type:'application/pdf'})]
      if(navigator.canShare?.({files}))await navigator.share({files})
      else setError('This browser cannot send files. Download the PDF and attach it to your message.')
     }
@@ -104,13 +111,22 @@ function Print({book,read}:{book:Book;read:()=>void}){
   <div className="proofcover"><Cover b={book}/><button className="linebtn" onClick={read}><BookOpen/> Read the story</button></div>
   <div className="choices">
    <p className="kicker">The finishing touches</p><h1>Keep your book</h1>
-   <p>24 pages · 210 × 210 mm · Full colour</p>
+   <fieldset className="formats" disabled={!!busy}>
+    <legend>Choose a PDF format</legend>
+    <label><input type="radio" name="format" checked={!folded} onChange={()=>chooseFormat(false)}/><span>Square book<small>24 pages · 210 × 210 mm · For reading or a print shop</small></span></label>
+    <label><input type="radio" name="format" checked={folded} onChange={()=>chooseFormat(true)}/><span>Folded booklet<small>6 sheets of A4 · For double-sided printing at home</small></span></label>
+   </fieldset>
+   {folded&&<p className="format-tip">The covers sit side by side on the first sheet. We’ve arranged all 24 pages so they read in order after folding.</p>}
    <button className="btn block" onClick={()=>output('download')} disabled={!!busy}><Download/>Download free PDF</button>
    {!file&&<button className="plain block" onClick={()=>output('prepare')} disabled={!!busy}><Printer/> Prepare to print</button>}
    {busy&&<p role="status">{busy==='order'?'Opening checkout…':'Setting the type and placing the pictures…'}</p>}
    {file&&<div className="output">
     <h3><Check/> Your PDF is ready</h3>
-    <p>For home printing, choose A4, centred, fit to printable area and double-sided on the long edge. A print shop can use the square pages at actual size.</p>
+    {folded?<ol className="folding">
+     <li>Choose <strong>A4 landscape</strong>, actual size and double-sided printing. Flip on the <strong>short edge</strong>.</li>
+     <li>Print one PDF page per side. Leave your printer’s booklet setting off. Test pages 1–2 on one sheet first.</li>
+     <li>Fold each sheet at the marks, with “outside” facing out. Tuck sheet 6 inside 5, then both inside 4. Continue until sheet 1 wraps the book.</li>
+    </ol>:<p>For home printing, choose A4, centred, fit to printable area and double-sided on the long edge. A print shop can use the square pages at actual size.</p>}
     <a className="plain" href={file} target="_blank" rel="noreferrer"><FileText/>Open PDF <ExternalLink size={16}/></a>
     <button className="btn" onClick={print}><Printer/>Print PDF</button>
     {typeof navigator.share==='function'&&<button className="linebtn" onClick={()=>output('share')}><Share2/> Send PDF</button>}
@@ -122,13 +138,13 @@ function Print({book,read}:{book:Book;read:()=>void}){
     <button className="linebtn" onClick={()=>downloadBook(book)}><Download/> Download editable book</button>
    </details>
    {error&&<p role="alert">{error}</p>}
-   {sales&&<section className="checkout">
+   {sales&&!folded&&<section className="checkout">
     <h3>{sandbox?'Test checkout · No real orders':'Order a printed book'}</h3>
     <p>Peecho will show the price, delivery options and final proof before you pay. Check the PDF first.</p>
     <label><input type="checkbox" checked={consent} onChange={e=>agree(e.target.checked)}/> I have permission to share this personalised book with Peecho for printing.</label>
     <button className="btn block" onClick={()=>output('order')} disabled={!file||!consent||!!busy}>Continue to Peecho <ExternalLink/></button>
    </section>}
-   <p className="note"><LockKeyhole/>Your PDF is made in this browser. {sales?'Only the print checkout sends a copy to the printer.':'You can print it at home or take it to your local print shop.'}</p>
+   <p className="note"><LockKeyhole/>Your PDF is made in this browser. {sales&&!folded?'Only the print checkout sends a copy to the printer.':'You choose who to share it with.'}</p>
   </div>
  </div>
 }
@@ -242,7 +258,7 @@ function App(){
  <section className="faq" id="printing"><h2>Before you print</h2>
  {[
   ['How much does a book cost?','Reading, personalising and downloading your PDF are free. You pay your chosen printer directly for any physical copies.'],
-  ['How do I print a copy?','In Print & PDF, choose Prepare to print. Open the PDF and choose Print. Fit the pages to A4 at home or ask your print shop for 210 mm square pages. The first and last pages are the front and back covers. Check a proof with your printer before ordering.'],
+  ['How do I print a copy?','In Print & PDF, choose Folded booklet to make a book from six sheets of A4 at home. Choose Prepare to print for folding instructions. For a print shop, choose Square book and ask for 210 mm square pages. The first and last pages are the covers. Check a proof before ordering.'],
   ['Where are my books saved?','Only books you explicitly save appear on this browser’s bookshelf. Anyone sharing this browser can see them. In Print & PDF, download an editable copy to continue on another device. Open My bookshelf and import it there.'],
   ['Can I change the story?','Yes. Personalise the name and place first, then rewrite any of the eight scenes. You can restore the original words one scene at a time.']
  ].map(([q,a])=><details key={q}><summary>{q}<ChevronDown/></summary><p>{a}</p></details>)}

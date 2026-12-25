@@ -18,6 +18,10 @@ Fonts are DM Sans and Fraunces under the included SIL Open Font Licenses. Illust
 
 Open Print & PDF and choose Keep an editable copy. The JSON file contains personal text, including the dedication. Transfer it privately, then choose My bookshelf and Import editable book on the other device. Import creates an independent draft. Choose Save to add it to the local shelf. PDFs remain the format for sharing finished copies.
 
+## Print formats
+
+Choose Square book for 24 individual 210 mm pages, or Folded booklet to print the same story on six A4 sheets. The booklet arranges pairs of pages for short-edge duplex printing and adds fold marks and assembly labels. See [printing instructions](PRINTING.md) for a one-sheet test.
+
 ## Test coverage
 
 The browser suite checks the name and edited text in the PDF, verifies 24 pages and nine embedded images at a minimum of 150 effective DPI, and exercises backup and restore after deletion. The unit suite also covers unsupported type, broken input, document dimensions, private file access and checkout consent.

@@ -2,7 +2,21 @@
 
 ## Available without a merchant account
 
-The PDF includes its front and back cover, eight illustrated spreads, a bookplate, dedication, two activities, a reading diary and a certificate. All 24 pages are 210 mm square, in reading order. Keep the size at 100% for a print shop. For home use select fit, centred, on A4 paper. Confirm duplex orientation with two sheets first. The illustrated plates are inset, with at least 20 mm of safe space along the binding. No separate bleed or full-wrap cover is supplied. Verify these specifications with the selected printer before selling copies.
+Both editions include front and back covers, eight illustrated spreads, a bookplate, dedication, two activities, a reading diary and a certificate.
+
+### Square book for reading or a print shop
+
+All 24 pages are 210 mm square, in reading order. Keep the size at 100% for a print shop. For one page per side at home select fit, centred, on A4 portrait paper. Confirm long-edge duplex orientation with the first sheet. The illustrated plates are inset, with at least 20 mm of safe space along the binding. No separate bleed or full-wrap cover is supplied. Verify these specifications with the selected printer before selling copies.
+
+### Folded booklet for home printing
+
+The 12 landscape A4 sides make a 24-page book from six sheets. Each side contains two pages. All marks and pictures are inset from the edges to allow for normal printer margins.
+
+1. Select A4 landscape, actual size, one PDF page per side, two-sided printing and flip on the short edge. Leave booklet mode off. Some viewers ignore the PDF's printer hints.
+2. Print PDF pages 1 and 2 on one sheet as a test. Fold at the centre marks. The cover should be on the right with the bookplate directly behind it and both upright. If necessary, change the duplex flip setting and repeat the test.
+3. Print PDF pages 3–12 with the same settings. Fold each sheet with its outside label facing out. Nest sheet 6 inside sheet 5 and place the pair inside 4. Continue until sheet 1 wraps the whole book. The centre spread should show the owl scene for the fox book.
+
+Only the square book can open the optional merchant checkout. Switching formats clears the prior proof and any prior consent.
 
 ## Optional hosted hardback checkout
 

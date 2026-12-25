@@ -142,6 +142,15 @@ textarea{resize:vertical}
 .film .invalid{outline:3px solid var(--red)}
 .banner{padding:10px 16px;text-align:center;font-weight:700;background:#fbe9c5;border-radius:14px;max-width:580px;margin:-15px auto 22px}
 .printpage{padding:32px 0}
+.formats{border:none;min-width:0;padding:0;margin:0}
+.formats legend{font-weight:700;font-size:.94rem;padding:0}
+.formats label{display:flex;gap:11px;align-items:center;margin-top:9px;background:white;border:1px solid var(--border);padding:12px 14px;border-radius:13px;cursor:pointer}
+.formats label:has(:checked){border-color:var(--rust);background:#fff5eb;box-shadow:0 0 0 .5px var(--rust)}
+.formats input{margin:0;flex:none;width:18px;height:18px;accent-color:var(--rust)}
+.formats small{display:block;font-weight:400;margin-top:2px}
+.format-tip{font-size:.9rem;margin-top:13px}
+.folding{font-size:.94rem;padding-left:20px;margin:12px 0 18px}
+.folding li+li{margin-top:8px}
 .choices>.btn{margin:24px 0 14px}
 .block{width:100%}
 .note{align-items:start;gap:9px;margin-top:23px}

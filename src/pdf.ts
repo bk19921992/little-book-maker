@@ -1,4 +1,4 @@
-import { PDFDocument, rgb, type PDFFont } from 'pdf-lib'
+import { Duplex, PDFDocument, PrintScaling, rgb, type PDFFont } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
 import { artUrl, bookTitle, heroName, stories, validBook, words, type Book } from './books.ts'
 
@@ -85,5 +85,47 @@ export async function makePDF(b:Book, asset:Loader=load) {
  type(name,99,36,35);type('has travelled through a whole book, from the first page to the very last.',137,21,30);type('The end',171,24,15,clay)
  sheet(background);flourish(52);type(b.title.trim()?bookTitle(b):s.blurb,97,26,57,paper)
  type('Thimblemoon',156,25,18,gold);type('Made for '+name,176,14,15,paper,sans)
+ return pdf.save()
+}
+
+// Each sheet wraps the one after it. The first PDF side holds the two covers.
+// Return one-based page numbers, left to right when facing the printed side.
+export function bookletSides(pageCount:number){
+ if(!Number.isInteger(pageCount)||pageCount<4||pageCount%4!==0) throw Error('A folded book needs complete sheets.')
+ const sides:number[][]=[]
+ for(let i=0;i<pageCount/4;i++){
+  const first=i*2+1,last=pageCount-i*2
+  sides.push([last,first],[first+1,last-1])
+ }
+ return sides
+}
+
+// Reuse the square edition as vector pages, including its subset fonts. The
+// printer service always receives the original single pages in reading order.
+export async function makeBooklet(bytes:Uint8Array,asset:Loader=load){
+ const source=await PDFDocument.load(bytes)
+ const sides=bookletSides(source.getPageCount())
+ const pdf=await PDFDocument.create()
+ pdf.setTitle((source.getTitle()||'Thimblemoon')+' | A4 booklet')
+ pdf.setAuthor('Thimblemoon')
+ pdf.setCreator('Thimblemoon')
+ const preferences=pdf.catalog.getOrCreateViewerPreferences()
+ preferences.setDuplex(Duplex.DuplexFlipShortEdge)
+ preferences.setPrintScaling(PrintScaling.None)
+ pdf.registerFontkit(fontkit)
+ const labels=await pdf.embedFont(await asset('/fonts/2.ttf'),{subset:true})
+ const pages=await pdf.embedPages(source.getPages())
+ const centre=148.5*mm, edge=136*mm, grey=rgb(.35,.4,.48)
+ for(const [index,pair] of sides.entries()){
+  const side=pdf.addPage([297*mm,210*mm])
+  for(const [position,num] of pair.entries()){
+   side.drawPage(pages[num-1],{x:centre+(position-1)*edge,y:37*mm,width:edge,height:edge})
+  }
+  // Quiet fold marks in the white margins. Even if the printer reverses the
+  // stack, sheet numbers show which sheet goes on the outside.
+  for(const y of [14,188])side.drawLine({start:{x:centre,y:y*mm},end:{x:centre,y:(y+8)*mm},thickness:.65,color:grey})
+  const label='Sheet '+(Math.floor(index/2)+1)+' of '+(sides.length/2)+'  /  '+(index%2?'inside':'outside')
+  side.drawText(label,{x:centre-labels.widthOfTextAtSize(label,9)/2,y:27*mm,font:labels,size:9,color:grey})
+ }
  return pdf.save()
 }
