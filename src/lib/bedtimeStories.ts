@@ -11,16 +11,24 @@ export interface BedtimeStory extends PageMeta {
   preference?: string;
 }
 
+export const STORY_PACK = {
+  heading: 'Four nights, eight endings',
+  intro: 'Save all four illustrated stories to read offline. Each fits on one page with two endings to choose from.',
+  path: '/guides/four-bedtime-stories.pdf',
+  label: 'Download all four stories (PDF)',
+};
+
 export const READING_SHEET = {
   path: '/guides/four-nights-four-stories.pdf',
   label: 'Download the four-night reading sheet (PDF)',
+  intro: 'For a one-page list of links and QR codes, choose the reading sheet.',
 };
 
 export const MOON_STORY: BedtimeStory = {
   path: BEDTIME_PATHS[0],
   name: 'The Moon’s Missing Yawn',
   title: 'Free bedtime story with two endings | The Moon’s Missing Yawn',
-  description: 'Read a short bedtime story aloud. Help a little dormouse find the moon’s yawn, pick an ending together and print a copy to keep. No sign-in needed.',
+  description: 'Help a dormouse find the moon’s yawn and choose an ending together. Download four free bedtime stories to read offline. No sign-in needed.',
   shareImage: { path: '/guides/bedtime-share.jpg', alt: 'The Moon’s Missing Yawn, a free bedtime story with a dormouse beneath a yellow moon.' },
   art: '/guides/moon-yawn.svg',
   alt: 'A dormouse on a hazel branch blows a golden curl towards a big yellow moon.',

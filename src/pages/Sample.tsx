@@ -26,7 +26,7 @@ export default function Sample() {
           <div>
             <p className="sprout-eyebrow"><BookOpen aria-hidden="true" /> Sample story</p>
             <h1 tabIndex={-1} id="sample-title">Fern and the<br /><em>Moon Lantern.</em></h1>
-            <p className="sprout-intro">Follow Fern and Pip through the garden in this six-page sample. Turn the pages together or scroll down to read the whole story.</p>
+            <p className="sprout-intro">Can Fern the fox help a lost hedgehog get home? Read all six pages for free. Turn the pages together or scroll down.</p>
             <div className="sprout-actions">
               <StoryReader title="Fern and the Moon Lantern" pages={samplePages}>
                 <button type="button" className="sprout-button">Read together <BookOpen aria-hidden="true" /></button>

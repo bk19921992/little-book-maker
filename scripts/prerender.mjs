@@ -2,7 +2,7 @@
 // and link previews see the right title, address and words without running the app. React
 // replaces the #root content when it loads. The home page body is left alone: it is under
 // trial (docs/HOME_EXPERIMENT.md) and draws one of four designs in the browser.
-import { BEDTIME_STORIES, MOON_STORY, NEXT_READS, READING_SHEET } from '../src/lib/bedtimeStories.ts';
+import { BEDTIME_STORIES, MOON_STORY, READING_SHEET, STORY_PACK } from '../src/lib/bedtimeStories.ts';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,16 +45,27 @@ const breadcrumb = (meta, name) => ({
 const bedtimeLink = `<p><a href="${MOON_STORY.path}">Read a free bedtime story with two endings</a></p>`;
 
 export function bedtimeBody(story) {
-  const next = story === MOON_STORY
-    ? NEXT_READS.map(s => `<li><a href="${s.path}">${escape(s.preference)} · ${escape(s.name)}</a></li>`).join('')
-    : '';
-  return `<h1>${escape(story.name)}</h1><img src="${story.art}" alt="${escape(story.alt)}" width="480" />` +
-    story.text.map(line => `<p>${escape(line)}</p>`).join('') +
+  const mainStory = story === MOON_STORY;
+  const next = BEDTIME_STORIES.filter(item => item !== story).map(item => {
+    const prefix = mainStory ? `${item.preference} · ` : item === MOON_STORY ? 'Read ' : '';
+    return `<li><a class="inline-flex min-h-11 underline" href="${item.path}">${escape(prefix + item.name)}</a></li>`;
+  }).join('');
+  return `<h1>${escape(story.name)}</h1>` +
+    `<p class="flex flex-wrap gap-4"><a class="inline-flex min-h-11 items-center font-bold underline" href="#story">Read together</a><a class="inline-flex min-h-11 items-center underline" href="#all-four-stories">All four stories</a><a class="inline-flex min-h-11 items-center underline" href="#offline">Read offline</a></p>` +
+    `<img class="max-w-full h-auto" src="${story.art}" alt="${escape(story.alt)}" width="480" />` +
+    `<p id="story" tabindex="-1">${escape(story.text[0])}</p>` +
+    story.text.slice(1).map(line => `<p>${escape(line)}</p>`).join('') +
     `<h2>${escape(story.question)}</h2>` +
     story.choices.map(([label, ending]) => `<details><summary>${escape(label)}</summary><p>${escape(ending)}</p></details>`).join('') +
     `<p><a href="/app">Start a picture book</a></p><p>${escape(GUIDE_PRICE)}</p>` +
-    (next ? `<h2>What would you like next time?</h2><p>Choose another free story. We use page visit totals to help decide what to write next.</p><ul>${next}</ul>` +
-      `<p>Keep all four story links on one page. Tap a title or scan a code at bedtime.</p><a href="${READING_SHEET.path}" download>${escape(READING_SHEET.label)}</a>` : bedtimeLink);
+    `<p><a class="inline-flex min-h-11 items-center underline" href="${SAMPLE_META.path}">Read the sample book, Fern and the Moon Lantern</a></p>` +
+    `<section aria-labelledby="all-four-stories"><h2 id="all-four-stories" tabindex="-1">All four stories</h2>` +
+    (mainStory ? '<p>For grown-ups · Optional feedback. We use page visit totals to help decide what to write next.</p>' : '') +
+    `<ul>${next}<li aria-current="page">Reading now · ${escape(story.name)}</li></ul>` +
+    '</section>' +
+    `<h2 id="offline" tabindex="-1">${escape(STORY_PACK.heading)}</h2><p>${escape(STORY_PACK.intro)}</p>` +
+    `<p><a href="${STORY_PACK.path}" download>${escape(STORY_PACK.label)}</a></p>` +
+    `<p>${escape(READING_SHEET.intro)}</p><a href="${READING_SHEET.path}" download>${escape(READING_SHEET.label)}</a>`;
 }
 
 export function guideBody(guide) {

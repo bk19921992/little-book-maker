@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, BookOpen, Check, Copy, Download, Moon, Printer, Share2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { BEDTIME_STORIES, MOON_STORY, NEXT_READS, READING_SHEET } from '@/lib/bedtimeStories';
-import { GUIDE_PRICE, SITE } from '@/lib/publicPages';
+import { BEDTIME_STORIES, MOON_STORY, READING_SHEET, STORY_PACK } from '@/lib/bedtimeStories';
+import { GUIDE_PRICE, SAMPLE_META, SITE } from '@/lib/publicPages';
 import { applyPageMeta } from '@/lib/pageMeta';
 import { MAINTENANCE_CREDITS_PAUSED } from '@/lib/pricing';
 import { usePublicPageEntry } from '@/lib/usePublicPageEntry';
@@ -48,6 +48,7 @@ export default function Bedtime({ path }: { path: string }) {
       <a className="sr-only focus:not-sr-only" href="#story">Skip to the story</a>
       <header>
         <Link className="bt-logo" to="/" aria-label="Make home"><img src="/favicon.svg" alt="" width="28" height="28" />Make</Link>
+        <a href="#offline">Read offline</a>
         <Link to="/sample"><BookOpen size={17} aria-hidden />Sample book</Link>
       </header>
       <main>
@@ -60,10 +61,13 @@ export default function Bedtime({ path }: { path: string }) {
             <img className="bt-art" src={story.art} width="800" height="560" alt={story.alt} fetchPriority="high" />
             <div className="bt-intro">
               <p>Read aloud, then let your child choose how the story ends.</p>
-              <button type="button" className="bt-button" onClick={() => {
-                start.current?.focus({ preventScroll: true });
-                start.current?.scrollIntoView({ block: 'start' });
-              }}>Read together <ArrowDown aria-hidden size={18} /></button>
+              <div className="bt-actions">
+                <button type="button" className="bt-button" onClick={() => {
+                  start.current?.focus({ preventScroll: true });
+                  start.current?.scrollIntoView({ block: 'start' });
+                }}>Read together <ArrowDown aria-hidden size={18} /></button>
+                <a href="#all-four-stories">All four stories</a>
+              </div>
             </div>
           </section>
           <div className="bt-text">
@@ -107,30 +111,40 @@ export default function Bedtime({ path }: { path: string }) {
             <p>Pick the characters and the pictures. See the plan before you sign in.</p>
             <Link to="/app" className="bt-button">Start a picture book <ArrowRight aria-hidden size={18} /></Link>
             <small>{GUIDE_PRICE}</small>
+            <Link to={SAMPLE_META.path} className="bt-sample">Read the sample book, Fern and the Moon Lantern</Link>
           </section>
         )}
-        {mainStory ? (
-          <section className="bt-next" aria-labelledby="bt-next-title">
-            <p className="bt-kicker">For grown-ups · Optional feedback</p>
-            <h2 id="bt-next-title">What would you like next time?</h2>
-            <p>Choose another free story. We use page visit totals to help decide what to write next.</p>
-            <ul>{NEXT_READS.map(next => (
+        <section className="bt-next" aria-labelledby="all-four-stories">
+          <h2 id="all-four-stories" tabIndex={-1}>All four stories</h2>
+          {mainStory && <p>For grown-ups · Optional feedback. We use page visit totals to help decide what to write next.</p>}
+          <ul>
+            {BEDTIME_STORIES.filter(next => next !== story).map(next => (
               <li key={next.path}>
                 <a href={next.path}>
                   <img src={next.art} width="84" height="70" loading="lazy" alt="" />
-                  <span><strong>{next.preference}</strong>{next.name}</span>
+                  <span>
+                    {mainStory && <strong>{next.preference}</strong>}
+                    {next === MOON_STORY && 'Read '}{next.name}
+                  </span>
                   <ArrowRight aria-hidden size={18} />
                 </a>
               </li>
-            ))}</ul>
-            <div className="bt-sheet">
-              <p>Keep all four story links on one page. Tap a title or scan a code at bedtime.</p>
-              <a href={READING_SHEET.path} download><Download size={18} aria-hidden />{READING_SHEET.label}</a>
-            </div>
-          </section>
-        ) : (
-          <div className="bt-next"><Link to={MOON_STORY.path}>Read {MOON_STORY.name} <ArrowRight aria-hidden size={18} /></Link></div>
-        )}
+            ))}
+            <li className="bt-current" aria-current="page">Reading now · {story.name}</li>
+          </ul>
+        </section>
+        <section className="bt-offline" aria-labelledby="offline">
+          <div className="bt-covers" aria-hidden="true">
+            {BEDTIME_STORIES.map(item => <img key={item.path} src={item.art} width="86" height="72" alt="" loading="lazy" />)}
+          </div>
+          <h2 id="offline" tabIndex={-1}>{STORY_PACK.heading}</h2>
+          <p>{STORY_PACK.intro}</p>
+          <a className="bt-button" href={STORY_PACK.path} download><Download size={18} aria-hidden />{STORY_PACK.label}</a>
+          <div className="bt-sheet">
+            <p>{READING_SHEET.intro}</p>
+            <a href={READING_SHEET.path} download>{READING_SHEET.label}</a>
+          </div>
+        </section>
       </main>
       <footer><Link to="/">Make</Link><a href="https://thechildrenslibrary.uk/guides/bedtime-stories-for-children.html">Find more bedtime books <ArrowRight aria-hidden size={16} /></a></footer>
     </div>
