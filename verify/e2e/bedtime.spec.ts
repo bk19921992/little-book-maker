@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 for (const [width, height] of [[320, 568], [375, 667], [650, 800], [1280, 900]]) {
@@ -18,6 +19,27 @@ for (const [width, height] of [[320, 568], [375, 667], [650, 800], [1280, 900]])
     const art = await page.locator('.bt-art').boundingBox();
     expect(heading!.y + heading!.height <= art!.y || heading!.x + heading!.width <= art!.x).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const shortcut = page.getByRole('link', { name: 'All four stories', exact: true });
+    await expect(shortcut).toBeInViewport({ ratio: 1 });
+    await shortcut.press('Enter');
+    await expect(page.getByRole('heading', { name: 'All four stories', exact: true })).toBeFocused();
+    await expect(page.locator('.bt-next li')).toHaveCount(4);
+    const offlineLink = page.getByRole('link', { name: 'Read offline' });
+    await offlineLink.press('Enter');
+    await expect(page.locator('#offline')).toBeFocused();
+    const download = page.getByRole('link', { name: 'Download all four stories (PDF)' });
+    await expect(download).toBeInViewport({ ratio: 1 });
+    await expect(download).toHaveAttribute('href', '/guides/four-bedtime-stories.pdf');
+    const pending = page.waitForEvent('download');
+    await download.press('Enter');
+    const pdf = await pending;
+    expect(pdf.suggestedFilename()).toBe('four-bedtime-stories.pdf');
+    expect(await pdf.failure()).toBeNull();
+    const bytes = await readFile(await pdf.path());
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(bytes.equals(await readFile('public/guides/four-bedtime-stories.pdf'))).toBe(true);
+    const sample = page.getByRole('link', { name: 'Read the sample book, Fern and the Moon Lantern' });
+    await expect(sample).toHaveAttribute('href', '/sample');
     await read.press('Enter');
     await expect(page.locator('#story')).toBeFocused();
     for (const summary of await page.locator('summary').all()) {
@@ -32,6 +54,7 @@ for (const [width, height] of [[320, 568], [375, 667], [650, 800], [1280, 900]])
     expect(printed).toContain('Into your room');
     await expect(page.locator('.bt-paper-endings')).toBeVisible();
     await expect(page.locator('.bt-next')).toBeHidden();
+    await expect(page.locator('.bt-offline')).toBeHidden();
     await expect(page.locator('.bt-create')).toBeHidden();
     await page.emulateMedia({ media: 'screen' });
     await expect(page.getByRole('link', { name: /four-night reading sheet/ })).toHaveAttribute('href', '/guides/four-nights-four-stories.pdf');
@@ -41,6 +64,11 @@ for (const [width, height] of [[320, 568], [375, 667], [650, 800], [1280, 900]])
       await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', `https://make.thechildrenslibrary.uk/guides/bedtime-${art}.jpg`);
       await expect(read).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await shortcut.press('Enter');
+      await expect(page.getByRole('heading', { name: 'All four stories', exact: true })).toBeFocused();
+      await expect(page.locator('.bt-next li[aria-current="page"]')).toContainText(expected);
+      await expect(page.locator('.bt-next li a')).toHaveCount(3);
+      await expect(sample).toHaveAttribute('href', '/sample');
       await page.getByRole('link', { name: 'Read The Moon’s Missing Yawn' }).click();
     }
     await page.getByRole('link', { name: 'Start a picture book' }).click();

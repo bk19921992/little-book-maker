@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PUBLIC_PATHS, ALLOWED_CUSTOM_EVENTS } from './analyticsPrivacy.ts';
 import { GUIDE_PAGES, GUIDE_PRICE, GUIDE_PRINT, HOME_META, SAMPLE_META, SITE, samplePages } from './publicPages.ts';
-import { BEDTIME_STORIES, MOON_STORY, NEXT_READS, READING_SHEET } from './bedtimeStories.ts';
+import { BEDTIME_STORIES, MOON_STORY, NEXT_READS, READING_SHEET, STORY_PACK } from './bedtimeStories.ts';
 import { bedtimeBody, guideBody, guideData, renderPage, sampleBody, sitemap } from '../../scripts/prerender.mjs';
 
 const template = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
@@ -75,10 +75,37 @@ test('the public stories are readable and linked before JavaScript runs', () => 
   }
   const opening = renderPage(template, MOON_STORY, bedtimeBody(MOON_STORY), []);
   assert.equal(opening.match(/bedtime-share.jpg/g)?.length, 2);
+  assert.ok(opening.includes(READING_SHEET.intro));
+  assert.ok(opening.includes(`name="description" content="${MOON_STORY.description}"`));
+  assert.ok(opening.includes(`property="og:description" content="${MOON_STORY.description}"`));
   assert.ok(opening.includes(`href="${READING_SHEET.path}" download`));
   assert.ok(fs.existsSync(new URL(`../../public${READING_SHEET.path}`, import.meta.url)));
   for (const next of NEXT_READS) assert.ok(opening.includes(`href="${next.path}"`));
   for (const html of [sampleBody(), ...GUIDE_PAGES.map(guideBody)]) assert.ok(html.includes(`href="${MOON_STORY.path}"`));
+});
+
+test('each story links to the sample outside the four reading choices without JavaScript', () => {
+  for (const story of BEDTIME_STORIES) {
+    const html = bedtimeBody(story);
+    const link = `href="${SAMPLE_META.path}"`;
+    assert.equal(html.split(link).length, 2);
+    assert.ok(html.includes(`${link}>Read the sample book, Fern and the Moon Lantern</a>`));
+    assert.ok(html.indexOf(link) < html.indexOf('<section aria-labelledby="all-four-stories">'));
+  }
+});
+
+test('all stories link to the complete book and the separate one-page sheet without scripting', () => {
+  assert.notEqual(STORY_PACK.path, READING_SHEET.path);
+  for (const download of [STORY_PACK, READING_SHEET]) {
+    const pdf = fs.readFileSync(new URL(`../../public${download.path}`, import.meta.url));
+    assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+    for (const story of BEDTIME_STORIES) {
+      const html = bedtimeBody(story);
+      assert.ok(html.includes('href="#offline"') && html.includes('id="offline"'));
+      assert.equal(html.split(`href="${download.path}" download`).length, 2);
+      assert.ok(html.includes(download.label));
+    }
+  }
 });
 
 test('each free story has its own share image in both social tags', () => {

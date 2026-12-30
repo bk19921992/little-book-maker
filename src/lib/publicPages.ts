@@ -31,8 +31,8 @@ export const HOME_META: PageMeta = {
 
 export const SAMPLE_META: PageMeta = {
   path: '/sample',
-  title: 'Sample story: Fern and the Moon Lantern | Make',
-  description: "Read a short sample story from Make, The Children's Library picture-book maker. Turn the pages together, then create a book of your own. The first is free.",
+  title: 'Fern and the Moon Lantern – a free fox bedtime story | Make',
+  description: "Can Fern the fox and Pip the wren help a lost hedgehog get home? Read this free six-page bedtime story together. No sign-in needed.",
 };
 
 export const samplePages = [
@@ -90,20 +90,21 @@ export const CHRISTMAS_GUIDE: GuidePageContent = {
 export const BIRTHDAY_GUIDE: GuidePageContent = {
   path: '/guides/personalised-birthday-book',
   title: "A personalised birthday book for children | Make, by The Children's Library",
-  description: 'Make a birthday picture book starring your child, with their name, town and favourite toy. Check every page, then download the PDF. Your first book is free.',
+  description: 'Create a personalised birthday book for a child. Try a missing cake mystery and two birthday dedication ideas. Download the PDF. Your first book is free.',
   art: '/guides/birthday.svg',
   heading: 'A personalised birthday book',
   intro: 'Who took the birthday cake? Add a favourite toy and let your child solve the mystery.',
   steps: [
-    { title: 'Choose a birthday idea', text: 'Open All setup options, then Custom story type. Try “The mystery of the missing birthday cake”. Names are optional.' },
-    { title: 'Meet the cast', text: 'Choose the characters, setting and picture style. Preview the plan before you sign in.' },
-    { title: 'Check it, then wrap it', text: 'Edit the words, ask for a new picture if one is not right, and add a dedication. Download the PDF and print it at home.' },
+    { title: 'Choose a birthday idea', text: 'At the bottom of the next page, choose All setup options, then Custom story type. Try “The mystery of the missing birthday cake”. Names are optional.' },
+    { title: 'Meet the cast', text: 'Choose a setting, characters and picture style. Add a dedication if you like. Preview the plan before you sign in.' },
+    { title: 'Check it, then wrap it', text: 'Check the words and pictures, then download the PDF. Read it together on a screen or print it at home.' },
   ],
   cta: { label: 'Start a birthday book', event: 'birthday-guide-cta' },
   faq: [
     { question: 'How much does it cost?', answer: ADDITIONAL_BOOK_POLICY },
     { question: 'Can you print and post it?', answer: 'Not yet. Printed books are in preparation. For now you download a PDF, which you can print at home or read on a tablet.' },
     { question: 'How long should I allow?', answer: 'Give yourself an evening for the first one. The pictures take longer than the words, and you will want time to read it through and change things.' },
+    { question: 'What can I write in a child’s birthday book?', answer: 'Pick one little thing you love doing together. Try “For my favourite puddle jumper. I’ll always bring my wellies.” Or “Happy birthday to the only detective who can find the cake before I’ve iced it.” In The look, open Book options and personal touches to find Dedication.' },
     { question: 'What could the story be about?', answer: "Start with something only your family would know. The toy that goes everywhere, a grandparent's allotment, the first day at a new school, or the pet who thinks the party is for them." },
   ],
   library: {
