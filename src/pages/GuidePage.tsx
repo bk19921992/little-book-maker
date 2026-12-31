@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, ChevronDown, Download, ExternalLink, PencilLine } from 'lucide-react';
 import { track } from '@vercel/analytics/react';
-import { GUIDE_PRICE, GUIDE_PRINT, type GuidePageContent } from '@/lib/publicPages';
+import { GUIDE_PRICE, GUIDE_PRINT, GUIDE_PRINT_ON_SALE, type GuidePageContent } from '@/lib/publicPages';
+import { PRINT_ORDERS_ENABLED } from '@/lib/pricing';
 import { applyPageMeta } from '@/lib/pageMeta';
 import { PAID_CHECKOUT_ENABLED, PAID_CHECKOUT_NOTICE, MAINTENANCE_CREDITS_PAUSED, MAINTENANCE_STATUS_SHORT } from '@/lib/pricing';
 import './landing.css';
@@ -53,7 +54,7 @@ export default function GuidePage({ guide }: { guide: GuidePageContent }) {
               return <li key={step.title}><span className="sprout-step-number">{String(index + 1).padStart(2, '0')}</span><div><h2>{step.title}</h2><p>{step.text}</p></div><Icon aria-hidden="true" /></li>;
             })}
           </ol>
-          <p className="guide-print">{GUIDE_PRINT}</p>
+          <p className="guide-print">{PRINT_ORDERS_ENABLED ? GUIDE_PRINT_ON_SALE : GUIDE_PRINT}</p>
           <Link to="/bedtime-stories" className="inline-flex items-center min-h-11 underline underline-offset-4 font-bold">Read a free bedtime story with two endings</Link>
         </section>
         {guide.faq.length > 0 && (

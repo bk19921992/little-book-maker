@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, X } from 'lucide-react';
-import { MAINTENANCE_CREDITS_PAUSED, MAINTENANCE_STATUS_SHORT, PRICES } from '../lib/pricing';
+import { MAINTENANCE_CREDITS_PAUSED, MAINTENANCE_STATUS_SHORT, PRICES, PRINT_ORDERS_ENABLED, PRINT_PRICE_LABEL } from '../lib/pricing';
 import { themePresets } from '../lib/presets';
 import { characters, choices, genres, readPicks, type Picks } from '../lib/homeChoices';
 import { chooseHome, homeMilestone, seeHome } from '../lib/homeExperiment';
@@ -245,7 +245,7 @@ export function Beginnings({ onReview, onFullSetup }: Props) {
     </header>
     <main id="main" ref={main}>{opening()}</main>
     <footer>
-      <span>Printed books coming soon</span>
+      <span>{PRINT_ORDERS_ENABLED ? `Printed books · ${PRINT_PRICE_LABEL} delivered` : 'Printed books coming soon'}</span>
       {!MAINTENANCE_CREDITS_PAUSED && <button onClick={() => {
         homeMilestone('start'); clearPicks(); onFullSetup(picks);
       }}>All setup options</button>}
@@ -261,7 +261,7 @@ export function Beginnings({ onReview, onFullSetup }: Props) {
       {panel === 'how' && <>
         <p>Choose a story, a character and colours. You can change the suggested setting or add names before you create your plan.</p>
         <p>Preview your plan before signing in. Make uses AI to write and illustrate your book. Review the pages, edit them and download your PDF.</p>
-        <Price /><p>Additional books are paid for before generation. Printed books are coming soon.</p>
+        <Price /><p>Additional books are paid for before generation. {PRINT_ORDERS_ENABLED ? `A printed 210 x 210 mm hardcover is ${PRINT_PRICE_LABEL} including UK delivery.` : 'Printed books are coming soon.'}</p>
         <Link className="detail-link" to="/sample">Try the story reader</Link>
       </>}
       {typeof panel === 'number' && options(panel, true)}

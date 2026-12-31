@@ -47,6 +47,7 @@ export const samplePages = [
 const extraBook = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(PRICES.exportSingle / 100);
 export const GUIDE_PRICE = `First book free, including the PDF. Each extra book costs ${extraBook}, paid before generation.`;
 export const GUIDE_PRINT = 'Printed books are coming soon. For now, download the PDF to read together or print at home.';
+export const GUIDE_PRINT_ON_SALE = 'A printed 210 x 210 mm hardcover is £19.99 including UK delivery, ordered after you have reviewed every page.';
 
 export interface GuidePageContent extends PageMeta {
   art: string;
