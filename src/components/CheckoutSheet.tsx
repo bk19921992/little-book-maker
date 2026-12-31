@@ -13,7 +13,8 @@ import { Separator } from '@/components/ui/separator';
 import { supabase } from '@/integrations/supabase/client';
 import { publishableKey, stripeRuntime } from '@/lib/stripeRuntime';
 import { checkoutCall, type CheckoutState, isInlineRetryableConfirmError } from '@/lib/billingCheckout';
-import { PRICES, PAID_CHECKOUT_ENABLED, PAID_CHECKOUT_NOTICE } from '@/lib/pricing';
+import { PRICES, PAID_CHECKOUT_ENABLED, PAID_CHECKOUT_NOTICE, PRINT_PRICE_LABEL } from '@/lib/pricing';
+import TraderDetails from '@/components/TraderDetails';
 
 // The publishable key (public by design) comes from the build-time env var
 // when present, otherwise from the backend's public-config endpoint at
@@ -62,6 +63,10 @@ const formatPrice = (pence: number) => `£${(pence / 100).toFixed(2)}`;
 // shown once the server has created the payment.
 const itemPrice = (item: CheckoutSheetProps['item']): number | null =>
   item === 'export' ? PRICES.exportSingle : item === 'print' ? null : PRICES.subscriptionMonthly;
+
+// The print price is also held server-side; this label only shows it before
+// the server creates the payment, and the server's amount is what is charged.
+const printPriceLabel = PRINT_PRICE_LABEL;
 
 const itemDescription = (item: CheckoutSheetProps['item']) =>
   item === 'export' ? 'Your book as a PDF, ready to read or print at home' : item === 'print' ? 'Your book, professionally printed and delivered' : 'Monthly subscription';
@@ -367,7 +372,9 @@ export const CheckoutSheet = (props: CheckoutSheetProps) => {
                   ? formatPrice(legacyIntent.amount)
                   : itemPrice(item) !== null
                     ? formatPrice(itemPrice(item)!)
-                    : 'Price on the next step'}
+                    : item === 'print'
+                      ? printPriceLabel
+                      : 'Price on the next step'}
             </span>
           </div>
           {item === 'export' && (
@@ -378,6 +385,12 @@ export const CheckoutSheet = (props: CheckoutSheetProps) => {
             </p>
           )}
         </div>
+
+        {item === 'print' && (
+          <p className="text-sm text-muted-foreground">
+            {printPriceLabel} including UK delivery. One 210 x 210 mm hardcover, printed and posted to the address you gave.
+          </p>
+        )}
 
         <Separator />
 
@@ -407,6 +420,9 @@ export const CheckoutSheet = (props: CheckoutSheetProps) => {
             </Button>
           </div>
         )}
+
+        <Separator />
+        <TraderDetails compact />
       </CardContent>
     </Card>
   );
