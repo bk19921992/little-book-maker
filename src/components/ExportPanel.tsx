@@ -21,7 +21,7 @@ import { StoryConfig } from '../types';
 import { api } from '../api';
 import { toast } from 'sonner';
 import { PRINT_ORDERS_ENABLED, PRINT_PRICE_LABEL, CHAPTER_BOOKS_PAID_ENABLED, CHAPTER_BOOK_PAID_NOTICE } from '@/lib/pricing';
-import TraderDetails from '@/components/TraderDetails';
+import { TraderDetails } from '@/components/CheckoutSheet';
 import { CheckoutSheet } from '@/components/CheckoutSheet';
 import { recheckUnreviewedImages } from '../lib/reviewGate';
 import { Input } from '@/components/ui/input';
