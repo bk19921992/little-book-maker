@@ -20,7 +20,8 @@ import {
 import { StoryConfig } from '../types';
 import { api } from '../api';
 import { toast } from 'sonner';
-import { PRINT_ORDERS_ENABLED, CHAPTER_BOOKS_PAID_ENABLED, CHAPTER_BOOK_PAID_NOTICE } from '@/lib/pricing';
+import { PRINT_ORDERS_ENABLED, PRINT_PRICE_LABEL, CHAPTER_BOOKS_PAID_ENABLED, CHAPTER_BOOK_PAID_NOTICE } from '@/lib/pricing';
+import TraderDetails from '@/components/TraderDetails';
 import { CheckoutSheet } from '@/components/CheckoutSheet';
 import { recheckUnreviewedImages } from '../lib/reviewGate';
 import { Input } from '@/components/ui/input';
@@ -431,6 +432,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
         <CardContent className="space-y-6">
           <p className="text-sm text-muted-foreground">
             We print and post a 210 x 210 mm hardcover of your book. Generate your PDFs first, then tell us where to send it.
+            {' '}{PRINT_PRICE_LABEL} including UK delivery, paid at the next step.
           </p>
 
           {config.pageSize !== 'A5 portrait' && (
@@ -493,6 +495,8 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
               )}
             </Button>
           </div>
+
+          <TraderDetails compact />
 
           {printResult && (
             <Alert variant={printResult.ok ? 'default' : 'destructive'}>
