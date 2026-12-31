@@ -13,8 +13,7 @@ import { Separator } from '@/components/ui/separator';
 import { supabase } from '@/integrations/supabase/client';
 import { publishableKey, stripeRuntime } from '@/lib/stripeRuntime';
 import { checkoutCall, type CheckoutState, isInlineRetryableConfirmError } from '@/lib/billingCheckout';
-import { PRICES, PAID_CHECKOUT_ENABLED, PAID_CHECKOUT_NOTICE, PRINT_PRICE_LABEL } from '@/lib/pricing';
-import TraderDetails from '@/components/TraderDetails';
+import { PRICES, PAID_CHECKOUT_ENABLED, PAID_CHECKOUT_NOTICE, PRINT_PRICE_LABEL, TRADER, RETURNS_POLICY } from '@/lib/pricing';
 
 // The publishable key (public by design) comes from the build-time env var
 // when present, otherwise from the backend's public-config endpoint at
@@ -35,6 +34,18 @@ async function resolvePublishableKey(): Promise<string | undefined> {
 }
 
 const getStripe = stripeRuntime<Stripe>(resolvePublishableKey, loadStripe);
+
+// UK distance selling: the trader's legal name, a geographic address and the
+// returns position must be visible before a customer pays. Kept in one place so
+// the footer and every checkout show the same words.
+export const TraderDetails = ({ compact = false }: { compact?: boolean }) => (
+  <div className={compact ? 'text-xs text-muted-foreground space-y-1' : 'text-sm text-muted-foreground space-y-1'}>
+    <p>{TRADER.tradingName} is a trading name of {TRADER.legalName}, {TRADER.addressLines.join(', ')}.</p>
+    <p>Returns: {RETURNS_POLICY}</p>
+    <p>Contact: <a href={`mailto:${TRADER.email}`} className="underline">{TRADER.email}</a></p>
+  </div>
+);
+
 
 interface CheckoutSheetProps {
   item: 'export' | 'print' | 'subscription';
