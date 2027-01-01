@@ -1,6 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useEffect, useRef, useState } from 'react';
-import { loadStripe, Stripe } from '@stripe/stripe-js';
+// The /pure entry waits for checkout to call loadStripe; the default entry
+// injects Stripe.js on import, i.e. on every guest page load.
+import { loadStripe } from '@stripe/stripe-js/pure';
+import type { Stripe } from '@stripe/stripe-js';
 import {
   Elements,
   PaymentElement,
