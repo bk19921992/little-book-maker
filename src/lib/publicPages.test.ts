@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { PUBLIC_PATHS, ALLOWED_CUSTOM_EVENTS } from './analyticsPrivacy.ts';
 import { GUIDE_PAGES, GUIDE_PRICE, GUIDE_PRINT, HOME_META, SAMPLE_META, SITE, samplePages } from './publicPages.ts';
 import { BEDTIME_STORIES, MOON_STORY, NEXT_READS, READING_SHEET, STORY_PACK } from './bedtimeStories.ts';
-import { bedtimeBody, guideBody, guideData, renderPage, sampleBody, sitemap } from '../../scripts/prerender.mjs';
+import { bedtimeBody, guideBody, renderPage, sampleBody, sitemap } from '../../scripts/prerender.mjs';
 
 const template = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 const pages = [HOME_META, SAMPLE_META, ...GUIDE_PAGES, ...BEDTIME_STORIES];
@@ -26,7 +26,7 @@ test('public pages have unique details, are routed and are allowed through the a
 
 test('each static page keeps the app scripts and shows its own words', () => {
   for (const guide of GUIDE_PAGES) {
-    const html = renderPage(template, guide, guideBody(guide), guideData(guide));
+    const html = renderPage(template, guide, guideBody(guide));
     assert.ok(html.includes(`<link rel="canonical" href="${SITE}${guide.path}" />`));
     assert.equal(html.match(/<h1>/g)?.length, 1);
     assert.ok(html.includes('src="/src/main.tsx"'));
@@ -121,4 +121,21 @@ test('each free story has its own share image in both social tags', () => {
     images.add(shareImage.path);
   }
   assert.equal(images.size, BEDTIME_STORIES.length);
+});
+
+test('each public page owns only its own structured data in the initial HTML', () => {
+  for (const meta of pages) {
+    const html = renderPage(template, meta, '');
+    const entries = [...html.matchAll(/<script type="application\/ld\+json" data-make-page>(.*?)<\/script>/g)]
+      .map(match => JSON.parse(match[1]));
+    const story = BEDTIME_STORIES.find(s => s.path === meta.path);
+    const guide = GUIDE_PAGES.find(g => g.path === meta.path);
+    const types = meta === HOME_META ? [] : ['BreadcrumbList'];
+    if (story) types.push('ShortStory');
+    if (guide?.faq.length) types.push('FAQPage');
+    assert.deepEqual(entries.map(e => e['@type']), types);
+    if (entries.length) assert.equal(entries[0].itemListElement.at(-1).item, SITE + meta.path);
+    if (story) assert.equal(entries[1].url, SITE + story.path);
+    if (guide?.faq.length) assert.equal(entries[1].mainEntity.length, guide.faq.length);
+  }
 });
