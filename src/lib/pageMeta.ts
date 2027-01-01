@@ -1,8 +1,18 @@
+import { publicPageData } from './publicPageData.ts';
 import { DEFAULT_SHARE_IMAGE, HOME_META, SITE, type PageMeta } from './publicPages.ts';
 
 function set(meta: PageMeta) {
   const url = SITE + meta.path;
   const image = meta.shareImage ?? DEFAULT_SHARE_IMAGE;
+  // Leave unrelated structured data alone. A return to home also clears the old page.
+  document.head.querySelectorAll('script[type="application/ld+json"][data-make-page]').forEach(node => node.remove());
+  for (const entry of publicPageData(meta)) {
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.setAttribute('data-make-page', '');
+    script.textContent = JSON.stringify(entry).replace(/</g, '\\u003c');
+    document.head.append(script);
+  }
   document.title = meta.title;
   document.querySelector('meta[property="og:image"]')?.setAttribute('content', SITE + image.path);
   document.querySelector('meta[name="twitter:image"]')?.setAttribute('content', SITE + image.path);

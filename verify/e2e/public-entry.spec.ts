@@ -79,3 +79,44 @@ for (const [occasion, idea] of [['christmas', 'The last letter to the North Pole
     expect(await page.evaluate(() => ['__plans', '__calls', '__pdfActivity'].flatMap(key => Reflect.get(window, key) ?? []))).toEqual([]);
   });
 }
+
+test('structured data follows public navigation and clears on guest entry and home', async ({ page }) => {
+  const story = '/bedtime-stories/bears-paper-boat';
+  const birthday = '/guides/personalised-birthday-book';
+  const entries = page.locator('head script[type="application/ld+json"][data-make-page]');
+  const check = async (path: string, extra?: string) => {
+    await expect(page).toHaveURL(path);
+    await expect.poll(() => entries.evaluateAll(nodes => nodes.map(node => {
+      const item = JSON.parse(node.textContent!);
+      return item['@type'] === 'BreadcrumbList' ? new URL(item.itemListElement.at(-1).item).pathname : item['@type'];
+    }))).toEqual(extra ? [path, extra] : [path]);
+  };
+  await page.goto(story);
+  await check(story, 'ShortStory');
+  await page.evaluate(() => {
+    const foreign = document.createElement('script');
+    foreign.type = 'application/ld+json';
+    foreign.id = 'unrelated-data';
+    foreign.textContent = '{}';
+    document.head.append(foreign);
+  });
+  await follow(page.locator('.bt-sample'));
+  await check('/sample');
+  await follow(page.locator('.sprout-actions a[href="/app"]'));
+  await expect(page).toHaveURL('/app');
+  await expect(page.locator('.beginnings main h1')).toBeVisible();
+  await expect(entries).toHaveCount(0);
+  await expect(page.locator('head #unrelated-data')).toHaveCount(1);
+  await page.goBack();
+  await check('/sample');
+  await follow(page.locator('a[href="' + birthday + '"]'));
+  await check(birthday, 'FAQPage');
+  await page.goBack();
+  await check('/sample');
+  await page.goForward();
+  await check(birthday, 'FAQPage');
+  await follow(page.locator('.sprout-footer .sprout-brand'));
+  await expect(page.locator('.beginnings main h1')).toBeVisible();
+  await expect(entries).toHaveCount(0);
+  await expect(page.locator('head #unrelated-data')).toHaveCount(1);
+});

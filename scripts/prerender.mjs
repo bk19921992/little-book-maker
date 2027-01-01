@@ -3,6 +3,7 @@
 // replaces the #root content when it loads. The home page body is left alone: it is under
 // trial (docs/HOME_EXPERIMENT.md) and draws one of four designs in the browser.
 import { BEDTIME_STORIES, MOON_STORY, READING_SHEET, STORY_PACK } from '../src/lib/bedtimeStories.ts';
+import { publicPageData } from '../src/lib/publicPageData.ts';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +11,7 @@ import { GUIDE_PAGES, GUIDE_PRICE, GUIDE_PRINT, SAMPLE_GIFTS, SAMPLE_META, SITE,
 
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export function renderPage(template, meta, body, data) {
+export function renderPage(template, meta, body, data = publicPageData(meta)) {
   const url = SITE + meta.path;
   const swaps = [
     [/<title>[\s\S]*?<\/title>/, `<title>${escape(meta.title)}</title>`],
@@ -19,7 +20,7 @@ export function renderPage(template, meta, body, data) {
     [/<meta property="og:title" content="[^"]*" \/>/, `<meta property="og:title" content="${escape(meta.title)}" />`],
     [/<meta property="og:description" content="[^"]*" \/>/, `<meta property="og:description" content="${escape(meta.description)}" />`],
     [/<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${url}" />`],
-    [/<\/head>/, `${data.map((item) => `<script type="application/ld+json">${JSON.stringify(item).replace(/</g, '\\u003c')}</script>\n  `).join('')}</head>`],
+    [/<\/head>/, `${data.map((item) => `<script type="application/ld+json" data-make-page>${JSON.stringify(item).replace(/</g, '\\u003c')}</script>\n  `).join('')}</head>`],
     [/<div id="root"><\/div>/, `<div id="root"><div class="sprout-landing"><main class="sprout-wrap">${body}</main></div></div>`],
   ];
   if (meta.shareImage) {
@@ -33,14 +34,6 @@ export function renderPage(template, meta, body, data) {
     return html.replace(pattern, () => value);
   }, template);
 }
-
-const breadcrumb = (meta, name) => ({
-  '@context': 'https://schema.org', '@type': 'BreadcrumbList',
-  itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'Make', item: `${SITE}/` },
-    { '@type': 'ListItem', position: 2, name, item: SITE + meta.path },
-  ],
-});
 
 const bedtimeLink = `<p><a href="${MOON_STORY.path}">Read a free bedtime story with two endings</a></p>`;
 
@@ -78,15 +71,6 @@ export function guideBody(guide) {
     `<h2>${escape(guide.library.heading.join(' '))}</h2><ul>${guide.library.links.map(([label, url]) => `<li><a href="${escape(url)}">${escape(label)}</a></li>`).join('')}</ul>`;
 }
 
-export function guideData(guide) {
-  const data = [breadcrumb(guide, guide.heading)];
-  if (guide.faq.length) data.push({
-    '@context': 'https://schema.org', '@type': 'FAQPage',
-    mainEntity: guide.faq.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })),
-  });
-  return data;
-}
-
 export function sampleBody() {
   const gifts = SAMPLE_GIFTS.ideas.map(({ guide, label, prompt }) =>
     `<li><div class="flex items-center gap-4"><img class="rounded-lg" src="${guide.art}" width="72" height="54" loading="lazy" alt="" />` +
@@ -113,14 +97,10 @@ async function main(dist) {
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, html);
   };
-  await write(SAMPLE_META.path, renderPage(template, SAMPLE_META, sampleBody(), [breadcrumb(SAMPLE_META, 'Sample story')]));
-  for (const guide of GUIDE_PAGES) await write(guide.path, renderPage(template, guide, guideBody(guide), guideData(guide)));
+  await write(SAMPLE_META.path, renderPage(template, SAMPLE_META, sampleBody()));
+  for (const guide of GUIDE_PAGES) await write(guide.path, renderPage(template, guide, guideBody(guide)));
   for (const story of BEDTIME_STORIES) {
-    const data = [breadcrumb(story, story.name), {
-      '@context': 'https://schema.org', '@type': 'ShortStory',
-      name: story.name, url: SITE + story.path, inLanguage: 'en-GB', image: SITE + story.art,
-    }];
-    await write(story.path, renderPage(template, story, bedtimeBody(story), data));
+    await write(story.path, renderPage(template, story, bedtimeBody(story)));
   }
   await fs.writeFile(path.join(dist, 'sitemap.xml'), sitemap());
   console.log(`prerender: wrote ${GUIDE_PAGES.length + BEDTIME_STORIES.length + 1} pages and sitemap.xml`);
